@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    npm_lib::run()
+    pulse_monitor_lib::run()
 }

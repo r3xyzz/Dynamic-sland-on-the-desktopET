@@ -1,49 +1,73 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
 import "./App.css";
+import { useSystemMonitor } from "./hooks/useSystemMonitor";
+import { StatCard } from "./components/StatCard";
+import { Sparkline } from "./components/Sparkline";
+import { CoreGrid } from "./components/CoreGrid";
+import { DiskList } from "./components/DiskList";
+import { ProcessTable } from "./components/ProcessTable";
+import { formatBytes, formatPercent, formatUptime } from "./utils/format";
 
 function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+  const { info, snapshot, processes, history, error } = useSystemMonitor();
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+  if (error) return <div className="status error">Error: {error}</div>;
+  if (!info || !snapshot) return <div className="status">Cargando…</div>;
+
+  const memoryPercent = (snapshot.memoryUsed / Math.max(snapshot.memoryTotal, 1)) * 100;
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+    <main className="app">
+      <header className="topbar">
+        <div>
+          <h1>Pulse Monitor</h1>
+          <p className="muted">
+            {info.hostName} · {info.osName} {info.osVersion}
+          </p>
+        </div>
+        <p className="muted">Encendido hace {formatUptime(info.uptimeSecs)}</p>
+      </header>
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
+      <div className="grid">
+        <StatCard
+          title="CPU"
+          value={formatPercent(snapshot.cpuUsage)}
+          subtitle={`${info.cpuBrand} · ${info.cpuThreads} hilos`}
+        >
+          <Sparkline data={history.cpu} max={100} />
+        </StatCard>
+
+        <StatCard
+          title="Memoria"
+          value={formatPercent(memoryPercent)}
+          subtitle={`${formatBytes(snapshot.memoryUsed)} de ${formatBytes(snapshot.memoryTotal)}`}
+        >
+          <Sparkline data={history.memory} max={100} color="var(--accent-2)" />
+        </StatCard>
+
+        <StatCard
+          title="Red"
+          value={`↓ ${formatBytes(snapshot.netRxPerSec)}/s`}
+          subtitle={`↑ ${formatBytes(snapshot.netTxPerSec)}/s`}
+        >
+          <Sparkline data={history.netRx} color="var(--accent-3)" />
+        </StatCard>
       </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
 
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
+      <div className="grid grid-2">
+        <section className="card">
+          <header className="card-title">Uso por hilo</header>
+          <CoreGrid cores={snapshot.cpuPerCore} />
+        </section>
+        <section className="card">
+          <header className="card-title">Discos</header>
+          <DiskList disks={snapshot.disks} />
+        </section>
+      </div>
+
+      <section className="card">
+        <header className="card-title">Procesos con más CPU</header>
+        <ProcessTable processes={processes} />
+      </section>
     </main>
   );
 }
