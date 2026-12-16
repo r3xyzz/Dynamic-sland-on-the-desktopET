@@ -5,6 +5,9 @@
 #   git push origin v0.2.0
 # GitHub compila la app en sus servidores (~10-15 min) y crea el Release
 # con el instalador, el .msi y el .exe portable listos para descargar.
+#
+# Requiere el secreto TAURI_SIGNING_PRIVATE_KEY en el repo (la clave privada
+# de C:\Users\<tú>\.tauri\pulse-monitor.key) para firmar las actualizaciones.
 
 name: Release
 
@@ -25,10 +28,10 @@ jobs:
 
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Instalar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: lts/*
           cache: npm
@@ -49,8 +52,14 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Clave para firmar las actualizaciones (Settings → Secrets → Actions).
+          # La app solo instala actualizaciones firmadas con esta clave.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: Pulse-monitorET
+          # Sube latest.json: el archivo que la app revisa en "Buscar actualizaciones"
+          includeUpdaterJson: true
           tagName: ${{ github.ref_name }}
           releaseName: Pulse Monitor ${{ github.ref_name }}
           releaseDraft: false
@@ -74,7 +83,7 @@ jobs:
 
             ## Cómo se usa
             - Pasa el mouse sobre la píldora para desplegarla; agárrala de arriba para moverla (incluso a otro monitor).
-            - Ícono junto al reloj: clic izquierdo muestra/oculta, clic derecho → **Volver arriba al centro** o **Salir**.
+            - Ícono junto al reloj: clic izquierdo muestra/oculta; clic derecho → **Fondo**, **Buscar actualizaciones**, **Volver arriba al centro** o **Salir**.
 
       - name: Subir también el .exe portable
         shell: pwsh

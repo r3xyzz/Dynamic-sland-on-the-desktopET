@@ -5,6 +5,7 @@ use crate::gpu::SharedGpus;
 use crate::island::{HoverZone, SharedZone};
 use crate::models::{GpuInfo, ProcessInfo, Snapshot, SystemInfo};
 use crate::monitor::Monitor;
+use crate::tray::{BackgroundMenu, BACKGROUND_SOLID, BACKGROUND_TRANSLUCENT};
 
 /// Estado global de la app: un Monitor protegido por un Mutex.
 pub struct AppState(pub Mutex<Monitor>);
@@ -61,4 +62,13 @@ pub async fn start_drag(window: WebviewWindow) -> Result<(), String> {
 #[tauri::command]
 pub fn exit_app(app: AppHandle) {
     app.exit(0);
+}
+
+/// React avisa al arrancar qué fondo había guardado, para marcarlo en el menú de la bandeja.
+#[tauri::command]
+pub fn set_background(menu: State<'_, BackgroundMenu>, mode: String) -> Result<(), String> {
+    if mode != BACKGROUND_SOLID && mode != BACKGROUND_TRANSLUCENT {
+        return Err(format!("fondo desconocido: {mode}"));
+    }
+    menu.select(&mode).map_err(|e| e.to_string())
 }

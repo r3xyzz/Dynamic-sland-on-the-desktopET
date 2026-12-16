@@ -1,24 +1,71 @@
 //! Ícono en la bandeja del sistema (los íconos ocultos junto al reloj de Windows).
 //!
 //! - Clic izquierdo: muestra u oculta la isla.
-//! - Clic derecho: menú con "Mostrar / ocultar isla", "Volver arriba al centro" y "Salir".
+//! - Clic derecho: menú con "Mostrar / ocultar isla", "Volver arriba al centro",
+//!   el submenú "Fondo" (negro o semi-transparente), "Buscar actualizaciones" y "Salir".
 
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager, Wry};
 
 /// IDs para saber qué opción del menú se eligió.
 const MENU_TOGGLE: &str = "toggle";
 const MENU_RESET_POSITION: &str = "reset-position";
+const MENU_UPDATE: &str = "check-update";
 const MENU_QUIT: &str = "quit";
+
+/// Fondos posibles de la isla abierta. Los mismos textos usa React (Island.tsx).
+pub const BACKGROUND_SOLID: &str = "solid";
+pub const BACKGROUND_TRANSLUCENT: &str = "translucent";
+
+/// Evento que le avisa a React que se eligió otro fondo en el menú.
+const BACKGROUND_EVENT: &str = "background-changed";
+
+/// Las dos opciones del submenú "Fondo". Las guardamos para poder marcar
+/// o desmarcar la casilla (✓) desde cualquier parte.
+pub struct BackgroundMenu {
+    solid: CheckMenuItem<Wry>,
+    translucent: CheckMenuItem<Wry>,
+}
+
+impl BackgroundMenu {
+    /// Deja marcada solo la opción del fondo `mode`.
+    pub fn select(&self, mode: &str) -> tauri::Result<()> {
+        self.solid.set_checked(mode == BACKGROUND_SOLID)?;
+        self.translucent.set_checked(mode == BACKGROUND_TRANSLUCENT)?;
+        Ok(())
+    }
+}
 
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(app, MENU_TOGGLE, "Mostrar / ocultar isla", true, None::<&str>)?;
     let reset_item =
         MenuItem::with_id(app, MENU_RESET_POSITION, "Volver arriba al centro", true, None::<&str>)?;
+
+    // Submenú "Fondo": casillas en vez de botones normales, para que se vea cuál está activo.
+    // Empieza en semi-transparente; React avisa al arrancar cuál había elegido el usuario.
+    let solid = CheckMenuItem::with_id(app, BACKGROUND_SOLID, "Negro", true, false, None::<&str>)?;
+    let translucent = CheckMenuItem::with_id(
+        app,
+        BACKGROUND_TRANSLUCENT,
+        "Semi-transparente",
+        true,
+        true,
+        None::<&str>,
+    )?;
+    let background = Submenu::with_items(app, "Fondo", true, &[&solid, &translucent])?;
+
     let separator = PredefinedMenuItem::separator(app)?;
+    let update = MenuItem::with_id(app, MENU_UPDATE, "Buscar actualizaciones", true, None::<&str>)?;
+    let separator_2 = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, MENU_QUIT, "Salir", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle, &reset_item, &separator, &quit])?;
+    let menu = Menu::with_items(
+        app,
+        &[&toggle, &reset_item, &background, &separator, &update, &separator_2, &quit],
+    )?;
+
+    // Tauri guarda las casillas para usarlas en set_background (commands.rs)
+    app.manage(BackgroundMenu { solid, translucent });
 
     let mut builder = TrayIconBuilder::with_id("main")
         .tooltip("Pulse Monitor")
@@ -28,6 +75,8 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             MENU_TOGGLE => toggle_island(app),
             MENU_RESET_POSITION => reset_position(app),
+            mode @ (BACKGROUND_SOLID | BACKGROUND_TRANSLUCENT) => change_background(app, mode),
+            MENU_UPDATE => crate::updater::check_for_updates(app.clone()),
             MENU_QUIT => app.exit(0),
             _ => {}
         })
@@ -49,6 +98,18 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 
     builder.build(app)?;
     Ok(())
+}
+
+/// Se eligió un fondo en el menú: marcar la casilla correcta y avisarle a React.
+fn change_background(app: &AppHandle, mode: &str) {
+    // Windows invierte la casilla al hacer clic: si se clickea la que ya estaba
+    // marcada se desmarcaría, así que la dejamos bien marcada a mano.
+    if let Err(e) = app.state::<BackgroundMenu>().select(mode) {
+        eprintln!("no se pudo marcar el fondo en el menú: {e}");
+    }
+    if let Err(e) = app.emit(BACKGROUND_EVENT, mode) {
+        eprintln!("no se pudo avisar el cambio de fondo: {e}");
+    }
 }
 
 /// Devuelve la isla a su lugar original (arriba al centro del monitor principal).

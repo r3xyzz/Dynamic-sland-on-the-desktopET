@@ -44,7 +44,8 @@ CPU, RAM, GPU y disco siempre a la vista en una píldora arriba de la pantalla. 
   - **Procesos** que más CPU consumen.
 - 🎨 **Colores de alerta**: verde, amarillo y rojo según qué tan cargado está cada componente.
 - ✋ **Se puede mover**: abierta, agárrala de la parte superior y llévala a cualquier parte, incluso a otro monitor.
-- 🔔 **Ícono en la bandeja del sistema** (junto al reloj): mostrar/ocultar, volver arriba al centro o salir.
+- 🔔 **Ícono en la bandeja del sistema** (junto al reloj): mostrar/ocultar, volver arriba al centro, elegir el fondo (negro o semi-transparente) o salir.
+- 🔄 **Se actualiza sola**: "Buscar actualizaciones" en el menú de la bandeja descarga e instala la última versión de GitHub, verificando su firma digital.
 - 🪶 **Liviana**: ~60 MB de RAM y un instalador de ~1.5 MB.
 
 ## Descargar e instalar
@@ -92,7 +93,8 @@ Algunos detalles técnicos:
 - **Click-through**: la ventana es transparente y más grande que la isla. Un hilo de Rust revisa dónde está el mouse y activa `set_ignore_cursor_events` cuando está fuera de la isla.
 - **Hilos en segundo plano**: la GPU se lee en su propio hilo y el resultado se comparte con `Arc<Mutex<...>>`, así la interfaz nunca espera al driver.
 - **Gráficos sin librerías**: los sparklines y los anillos son SVG dibujados a mano.
-- **CI/CD**: con cada etiqueta `v*`, GitHub Actions compila la app en Windows y publica el Release automáticamente.
+- **CI/CD**: con cada etiqueta `v*`, GitHub Actions compila la app en Windows, firma el instalador y publica el Release automáticamente.
+- **Actualizaciones**: la app lee `latest.json` del último Release, descarga el instalador nuevo y comprueba su firma con la clave pública antes de instalarlo (`tauri-plugin-updater`).
 
 ## Compilar desde el código
 
@@ -104,6 +106,12 @@ cd pulse-monitorET/Pulse-monitorET
 npm install
 npm run tauri dev      # modo desarrollo, se recarga al guardar
 npm run tauri build    # genera el .exe y los instaladores en src-tauri/target/release
+```
+
+`tauri build` firma las actualizaciones, así que necesita la clave privada. Si no la tienes, genera una propia con `npx tauri signer generate -w $HOME\.tauri\pulse-monitor.key` y pon la clave pública en `plugins.updater.pubkey` de `tauri.conf.json`. Luego, antes de compilar:
+
+```powershell
+$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw $HOME\.tauri\pulse-monitor.key
 ```
 
 ### Publicar una versión nueva
@@ -134,6 +142,7 @@ Pulse-monitorET/
     │   ├── gpu.rs                # GPU NVIDIA (NVML)
     │   ├── island.rs             # Posición y click-through de la ventana
     │   ├── tray.rs               # Ícono y menú de la bandeja
+    │   ├── updater.rs            # "Buscar actualizaciones" desde GitHub
     │   └── commands.rs           # Funciones que React puede llamar
     └── tauri.conf.json           # Configuración de la ventana y el instalador
 ```
