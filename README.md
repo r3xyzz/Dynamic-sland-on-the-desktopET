@@ -9,7 +9,7 @@ CPU, RAM, GPU y disco siempre a la vista en una píldora arriba de la pantalla. 
 
 [![Descargar para Windows](https://img.shields.io/badge/Descargar_para_Windows-c81e28?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/r3xyzz/pulse-monitorET/releases/latest)
 
-[![Versión](https://img.shields.io/github/v/release/r3xyzz/pulse-monitorET?color=c81e28&label=versi%C3%B3n)](https://github.com/r3xyzz/pulse-monitorET/releases/latest) [![Descargas](https://img.shields.io/github/downloads/r3xyzz/pulse-monitorET/total?color=c81e28&label=descargas)](https://github.com/r3xyzz/pulse-monitorET/releases) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white) [![Release](https://github.com/r3xyzz/pulse-monitorET/actions/workflows/release.yml/badge.svg)](https://github.com/r3xyzz/pulse-monitorET/actions/workflows/release.yml)
+[![Versión](https://img.shields.io/github/v/release/r3xyzz/pulse-monitorET?color=c81e28&label=versi%C3%B3n)](https://github.com/r3xyzz/pulse-monitorET/releases/latest) [![Descargas](https://img.shields.io/github/downloads/r3xyzz/pulse-monitorET/total?color=c81e28&label=descargas)](https://github.com/r3xyzz/pulse-monitorET/releases) ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white) [![Release](https://github.com/r3xyzz/pulse-monitorET/actions/workflows/release.yml/badge.svg)](https://github.com/r3xyzz/pulse-monitorET/actions/workflows/release.yml) [![VirusTotal](https://img.shields.io/badge/VirusTotal-3%2F68_falsos_positivos-394EFF?logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/6abd08437bf05162ffa4f95a0ee353a84b0f11ad817022a61796cb61d907b9ab)
 
 </div>
 
@@ -60,6 +60,8 @@ CPU, RAM, GPU y disco siempre a la vista en una píldora arriba de la pantalla. 
    | `Pulse.Monitor_x.x.x_x64_portable.exe` | Sin instalar: descargar y abrir. |
 
 3. Si aparece **"Windows protegió su PC"**, haz clic en **Más información → Ejecutar de todas formas**. Aparece porque la app no tiene firma digital, que es de pago.
+
+> 🛡️ **Análisis de VirusTotal:** el instalador de la v0.2.0 da **3/68** ([ver análisis](https://www.virustotal.com/gui/file/6abd08437bf05162ffa4f95a0ee353a84b0f11ad817022a61796cb61d907b9ab)). Son falsos positivos de motores heurísticos y de *machine learning* (Sophos "Generic ML PUA", Arctic Wolf y SecureAge), habituales en ejecutables nuevos y sin firma digital. Los otros 65 antivirus, entre ellos BitDefender, CrowdStrike, Avast y ClamAV, no detectan nada. El código es abierto y cada Release se compila con GitHub Actions directamente desde este repositorio.
 
 **Requisitos:** Windows 10 u 11 de 64 bits. Los datos de GPU requieren una tarjeta **NVIDIA**.
 
@@ -151,7 +153,7 @@ Pulse-monitorET/
 
 - **Temperatura de CPU**: Windows no la entrega sin un driver de kernel, así que no se muestra.
 - **GPU**: solo tarjetas NVIDIA, a través de NVML, que viene con el driver.
-- **Sin firma digital**: Windows SmartScreen muestra un aviso la primera vez.
+- **Sin firma digital**: Windows SmartScreen muestra un aviso la primera vez, y algunos antivirus heurísticos lo marcan como sospechoso (falso positivo, ver [análisis de VirusTotal](https://www.virustotal.com/gui/file/6abd08437bf05162ffa4f95a0ee353a84b0f11ad817022a61796cb61d907b9ab)).
 
 ## Tecnologías
 
