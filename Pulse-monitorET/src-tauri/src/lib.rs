@@ -4,6 +4,7 @@ mod island;
 mod models;
 mod monitor;
 mod tray;
+mod updater;
 
 use std::sync::{Arc, Mutex};
 
@@ -24,6 +25,9 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // Actualizaciones desde GitHub (ver updater.rs) y ventanitas de mensaje
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         // Creamos el Monitor UNA vez y Tauri lo comparte con todos los comandos
         .manage(AppState(Mutex::new(Monitor::new())))
         .manage(GpuState(gpus))
@@ -51,6 +55,7 @@ pub fn run() {
             commands::set_hover_zone,
             commands::start_drag,
             commands::exit_app,
+            commands::set_background,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Pulse Monitor");

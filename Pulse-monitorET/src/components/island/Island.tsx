@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { useSystemMonitor } from "../../hooks/useSystemMonitor";
 import { IslandCompact } from "./IslandCompact";
 import { IslandExpanded } from "./IslandExpanded";
@@ -19,8 +20,20 @@ const CLOSE_DELAY_MS = 300;
 /** Tiempo mínimo de arrastre antes de volver a escuchar el mouse normalmente. */
 const DRAG_GRACE_MS = 400;
 
+/**
+ * Fondo de la isla abierta, elegido en el menú de la bandeja (src-tauri/src/tray.rs).
+ * Se guarda en localStorage para recordarlo la próxima vez que se abra la app.
+ */
+type Background = "solid" | "translucent";
+const BACKGROUND_KEY = "pulse-monitor.background";
+
+function loadBackground(): Background {
+  return localStorage.getItem(BACKGROUND_KEY) === "solid" ? "solid" : "translucent";
+}
+
 export function Island() {
   const [expanded, setExpanded] = useState(false);
+  const [background, setBackground] = useState<Background>(loadBackground);
   const timer = useRef<number | undefined>(undefined);
   // Momento en que empezó el arrastre (null = no se está arrastrando)
   const dragStartedAt = useRef<number | null>(null);
@@ -43,6 +56,20 @@ export function Island() {
     };
     invoke("set_hover_zone", { zone }).catch(console.error);
   }, [size]);
+
+  // Fondo: al arrancar le decimos a Rust cuál marcar en el menú,
+  // y después escuchamos cuando el usuario elige otro.
+  useEffect(() => {
+    invoke("set_background", { mode: loadBackground() }).catch(console.error);
+
+    const unlisten = listen<Background>("background-changed", (event) => {
+      localStorage.setItem(BACKGROUND_KEY, event.payload);
+      setBackground(event.payload);
+    });
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
 
   // Limpiar el temporizador si el componente se desmonta
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -96,7 +123,7 @@ export function Island() {
 
   return (
     <div
-      className={`island ${expanded ? "expanded" : ""}`}
+      className={`island ${expanded ? "expanded" : ""} ${background}`}
       style={{ width: size.width, height: size.height, top: TOP_OFFSET }}
       onMouseEnter={() => schedule(() => setExpanded(true), OPEN_DELAY_MS)}
       onMouseLeave={handleMouseLeave}
