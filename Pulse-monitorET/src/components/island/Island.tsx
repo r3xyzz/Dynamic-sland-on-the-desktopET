@@ -9,7 +9,7 @@ import { IslandExpanded } from "./IslandExpanded";
  * La ventana (tauri.conf.json, 880×640) es un poco más grande para que quepa la sombra.
  */
 const COMPACT = { width: 440, height: 38 };
-const EXPANDED = { width: 840, height: 580 };
+const EXPANDED = { width: 840, height: 600 };
 const TOP_OFFSET = 8;
 
 /** Pequeñas esperas para que no se abra o cierre por pasar el mouse rápido. */
