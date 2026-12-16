@@ -45,15 +45,20 @@ pub struct ProcessInfo {
     pub cpu_usage: f32,
     pub memory: u64,
 }
-/// Una lectura de temperatura de un componente.
+
+/// Datos de una tarjeta de video NVIDIA.
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
-pub struct TemperatureReading {
-    /// Nombre a mostrar, ej: "NVIDIA GeForce RTX 3060"
-    pub label: String,
-    /// Tipo de sensor (por ahora solo "gpu")
-    pub kind: String,
-    pub celsius: f32,
-    /// Temperatura a la que el componente empieza a protegerse (si se conoce)
-    pub critical: Option<f32>,
+pub struct GpuInfo {
+    /// Ej: "NVIDIA GeForce RTX 3060"
+    pub name: String,
+    /// Porcentaje de uso (0-100)
+    pub usage: u32,
+    /// Temperatura en °C
+    pub temperature: u32,
+    /// Temperatura a la que la GPU empieza a bajar su velocidad para protegerse
+    pub temperature_limit: Option<u32>,
+    /// Memoria de video (VRAM) en bytes
+    pub memory_used: u64,
+    pub memory_total: u64,
 }

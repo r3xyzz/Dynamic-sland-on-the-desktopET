@@ -1,9 +1,10 @@
 use std::sync::Mutex;
-use tauri::State;
+use tauri::{AppHandle, State};
 
-use crate::models::{ProcessInfo, Snapshot, SystemInfo, TemperatureReading};
+use crate::gpu::SharedGpus;
+use crate::island::{HoverZone, SharedZone};
+use crate::models::{GpuInfo, ProcessInfo, Snapshot, SystemInfo};
 use crate::monitor::Monitor;
-use crate::sensors::SharedTemperatures;
 
 /// Estado global de la app: un Monitor protegido por un Mutex.
 pub struct AppState(pub Mutex<Monitor>);
@@ -28,13 +29,29 @@ pub async fn get_top_processes(
     let mut monitor = state.0.lock().map_err(|e| e.to_string())?;
     Ok(monitor.top_processes(limit.unwrap_or(10)))
 }
-/// Estado con las temperaturas que actualiza el hilo de sensores.
-pub struct TemperatureState(pub SharedTemperatures);
+
+/// Estado con las GPUs que actualiza el hilo de `gpu.rs`.
+pub struct GpuState(pub SharedGpus);
 
 #[tauri::command]
-pub async fn get_temperatures(
-    state: State<'_, TemperatureState>,
-) -> Result<Vec<TemperatureReading>, String> {
-    let temps = state.0.lock().map_err(|e| e.to_string())?;
-    Ok(temps.clone())
+pub async fn get_gpus(state: State<'_, GpuState>) -> Result<Vec<GpuInfo>, String> {
+    let gpus = state.0.lock().map_err(|e| e.to_string())?;
+    Ok(gpus.clone())
+}
+
+/// Estado con la zona de la isla que recibe el mouse (ver `island.rs`).
+pub struct IslandState(pub SharedZone);
+
+/// React avisa dónde está la isla cada vez que se abre o se cierra.
+#[tauri::command]
+pub async fn set_hover_zone(state: State<'_, IslandState>, zone: HoverZone) -> Result<(), String> {
+    let mut current = state.0.lock().map_err(|e| e.to_string())?;
+    *current = zone;
+    Ok(())
+}
+
+/// Cierra la aplicación (la ventana no tiene barra de título ni botón cerrar).
+#[tauri::command]
+pub fn exit_app(app: AppHandle) {
+    app.exit(0);
 }

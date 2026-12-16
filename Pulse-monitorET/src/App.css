@@ -1,20 +1,33 @@
-/* ---------- Variables de color (tema oscuro) ---------- */
+/* ---------- Variables de color ---------- */
 :root {
-  --bg: #0f1115;
-  --card: #171a21;
-  --border: #262b35;
-  --track: #1f242d;
-  --text: #e6e8ec;
+  --island: #000;      /* la isla es negra pura, como en el iPhone */
+  --card: #121419;
+  --border: #23262e;
+  --track: #1f232b;
+  --text: #f2f3f5;
   --muted: #8b93a1;
   --accent: #4f8cff;   /* CPU */
   --accent-2: #a46bff; /* Memoria */
-  --accent-3: #2ec4a6; /* Red / discos */
+  --accent-3: #2ec4a6; /* Red / discos / "todo bien" */
+  --gpu: #76b900;      /* verde NVIDIA */
   --warn: #ffb547;
   --danger: #ff5d5d;
 
-  font-family: "Segoe UI", Inter, system-ui, sans-serif;
+  /* Curva de animación "elástica" parecida a la de iOS */
+  --ease-island: cubic-bezier(0.32, 0.72, 0, 1);
+
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   color: var(--text);
-  background: var(--bg);
+}
+
+/* La ventana es transparente: solo se ve la isla */
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
 }
 
 * {
@@ -22,76 +35,222 @@
 }
 
 body {
-  margin: 0;
-}
-
-/* ---------- Layout ---------- */
-.app {
-  padding: 20px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-}
-
-.topbar h1 {
-  margin: 0;
-  font-size: 22px;
+  user-select: none;
+  cursor: default;
 }
 
 .muted {
   color: var(--muted);
-  margin: 4px 0 0;
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+
+/* ---------- La isla ---------- */
+.island {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--island);
+  border-radius: 19px; /* la mitad del alto = píldora */
+  overflow: hidden;
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  /* Lo que hace la magia: el tamaño cambia con animación */
+  transition:
+    width 0.45s var(--ease-island),
+    height 0.45s var(--ease-island),
+    border-radius 0.45s var(--ease-island),
+    box-shadow 0.45s ease;
+}
+
+.island.expanded {
+  border-radius: 28px;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* El contenido ya tiene su tamaño final y queda centrado arriba:
+   la isla lo va "revelando" mientras crece. */
+.island-content {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  animation: island-fade 0.3s ease 0.08s both;
+}
+
+@keyframes island-fade {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.island-message {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 0 16px;
   font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.island-message.error {
+  color: var(--danger);
+}
+
+/* ---------- Isla cerrada (píldora) ---------- */
+.island-compact {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.metric {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.metric-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.metric-value,
+.metric-extra {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-extra.ok {
+  color: var(--accent-3);
+}
+
+.metric-extra.warn {
+  color: var(--warn);
+}
+
+.metric-extra.danger {
+  color: var(--danger);
+}
+
+/* Anillos de progreso */
+.mini-ring-track {
+  stroke: rgba(255, 255, 255, 0.14);
+}
+
+.mini-ring-fill {
+  transition:
+    stroke-dashoffset 0.5s ease,
+    stroke 0.3s ease;
+}
+
+/* El CSS le gana al atributo stroke="..." del SVG */
+.mini-ring.warn .mini-ring-fill {
+  stroke: var(--warn);
+}
+
+.mini-ring.danger .mini-ring-fill {
+  stroke: var(--danger);
+}
+
+/* ---------- Isla abierta ---------- */
+.island-expanded {
+  height: 100%;
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.island-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.island-header h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.close-button {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: #1c1f26;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.close-button:hover {
+  background: var(--danger);
+  color: #fff;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  gap: 12px;
+}
+
+.grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .grid-2 {
-  grid-template-columns: 1fr 1fr;
-}
-
-/* Núcleos un poco más anchos que discos y temperaturas */
-.grid-3 {
-  grid-template-columns: 1.3fr 1fr 1fr;
+  grid-template-columns: 1.2fr 1fr;
 }
 
 /* ---------- Tarjetas ---------- */
 .card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
+  border-radius: 16px;
+  padding: 12px 14px;
   min-width: 0;
 }
 
 .card-title {
-  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .card-value {
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .card-subtitle {
   color: var(--muted);
-  font-size: 13px;
-  margin: 2px 0 10px;
+  font-size: 12px;
+  margin: 2px 0 8px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -99,8 +258,30 @@ body {
 
 .sparkline {
   width: 100%;
-  height: 48px;
+  height: 36px;
   display: block;
+}
+
+.badge {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.badge.ok {
+  color: var(--accent-3);
+}
+
+.badge.warn {
+  color: var(--warn);
+}
+
+.badge.danger {
+  color: var(--danger);
 }
 
 /* ---------- Núcleos ---------- */
@@ -122,7 +303,7 @@ body {
 
 .core-bar {
   width: 100%;
-  height: 70px;
+  height: 56px;
   background: var(--track);
   border-radius: 4px;
   display: flex;
@@ -138,15 +319,19 @@ body {
 
 /* ---------- Discos ---------- */
 .disk + .disk {
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 .disk-header {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  font-size: 13px;
+  font-size: 12px;
   margin-bottom: 6px;
+}
+
+.disk-header .muted {
+  margin: 0;
 }
 
 .bar {
@@ -162,71 +347,15 @@ body {
   transition: width 0.4s ease;
 }
 
-.bar-fill.ok {
-  background: var(--accent-3);
-}
-
-.bar-fill.warn {
-  background: var(--warn);
-}
-
 .bar-fill.danger {
   background: var(--danger);
-}
-
-/* ---------- Temperaturas ---------- */
-.temp + .temp {
-  margin-top: 14px;
-}
-
-.temp-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 13px;
-  margin-bottom: 6px;
-}
-
-.tag {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 1px 5px;
-  margin-right: 6px;
-}
-
-.temp-value {
-  font-size: 16px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.temp-value.ok {
-  color: var(--accent-3);
-}
-
-.temp-value.warn {
-  color: var(--warn);
-}
-
-.temp-value.danger {
-  color: var(--danger);
-}
-
-.temp-limit {
-  font-size: 11px;
-  margin-top: 4px;
 }
 
 /* ---------- Tabla de procesos ---------- */
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -234,36 +363,19 @@ th {
   text-align: left;
   color: var(--muted);
   font-weight: 500;
-  padding: 6px 8px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--border);
 }
 
 td {
-  padding: 6px 8px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--track);
+}
+
+tr:last-child td {
+  border-bottom: none;
 }
 
 .num {
   text-align: right;
-}
-
-/* ---------- Estados ---------- */
-.status {
-  height: 100vh;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-}
-
-.status.error {
-  color: var(--danger);
-}
-
-/* Ventana angosta: todo en una columna */
-@media (max-width: 800px) {
-  .grid,
-  .grid-2,
-  .grid-3 {
-    grid-template-columns: 1fr;
-  }
 }

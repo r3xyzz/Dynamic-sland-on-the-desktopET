@@ -4,13 +4,18 @@ interface StatCardProps {
   title: string;
   value: string;
   subtitle?: string;
+  /** Algo pequeño a la derecha del título, ej: la temperatura de la GPU */
+  badge?: ReactNode;
   children?: ReactNode;
 }
 
-export function StatCard({ title, value, subtitle, children }: StatCardProps) {
+export function StatCard({ title, value, subtitle, badge, children }: StatCardProps) {
   return (
     <section className="card">
-      <header className="card-title">{title}</header>
+      <header className="card-title">
+        {title}
+        {badge}
+      </header>
       <div className="card-value">{value}</div>
       {subtitle && <div className="card-subtitle">{subtitle}</div>}
       {children}

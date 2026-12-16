@@ -37,11 +37,13 @@ export interface ProcessInfo {
   memory: number;
 }
 
-export interface TemperatureReading {
-  label: string;
-  kind: "gpu";
-  celsius: number;
-  critical: number | null;
+export interface GpuInfo {
+  name: string;
+  usage: number;
+  temperature: number;
+  temperatureLimit: number | null;
+  memoryUsed: number;
+  memoryTotal: number;
 }
 
 // Qué hace: le dice a TypeScript qué forma tiene el JSON que llega de Rust. Así, si escribes snapshot.cpuUsge (mal escrito), VS Code te avisa antes de ejecutar. Los nombres van en camelCase gracias al rename_all que pusimos en Rust.

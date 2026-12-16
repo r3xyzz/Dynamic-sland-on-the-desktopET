@@ -3,30 +3,32 @@ use std::thread;
 use std::time::Duration;
 
 use nvml_wrapper::enum_wrappers::device::{TemperatureSensor, TemperatureThreshold};
-use nvml_wrapper::Nvml;
+use nvml_wrapper::{Device, Nvml};
 
-use crate::models::TemperatureReading;
+use crate::models::GpuInfo;
 
-/// Lista de temperaturas compartida entre el hilo de sensores y los comandos.
-pub type SharedTemperatures = Arc<Mutex<Vec<TemperatureReading>>>;
+/// Lista de GPUs compartida entre el hilo que las lee y los comandos.
+pub type SharedGpus = Arc<Mutex<Vec<GpuInfo>>>;
 
-/// Cada cuánto se leen los sensores. Las temperaturas cambian lento,
-/// así que no hace falta leerlas cada segundo.
-const REFRESH: Duration = Duration::from_secs(2);
+/// Cada cuánto se lee la GPU.
+const REFRESH: Duration = Duration::from_secs(1);
 
-/// Lanza un hilo en segundo plano que actualiza `shared` cada 2 segundos.
-pub fn spawn_sensor_thread(shared: SharedTemperatures) {
+/// Lanza un hilo en segundo plano que actualiza `shared` cada segundo.
+pub fn spawn_gpu_thread(shared: SharedGpus) {
     thread::spawn(move || {
-        // Se inicializa una sola vez. Si falla (ej: PC sin GPU NVIDIA),
+        // NVML viene con el driver de NVIDIA. Si no existe (PC sin GPU NVIDIA),
         // el hilo termina y la lista queda vacía.
         let Ok(nvml) = Nvml::init() else { return };
 
         loop {
-            let mut readings = Vec::new();
-            read_nvidia_gpus(&nvml, &mut readings);
+            let count = nvml.device_count().unwrap_or(0);
+            let gpus: Vec<GpuInfo> = (0..count)
+                .filter_map(|index| nvml.device_by_index(index).ok())
+                .filter_map(|device| read_gpu(&device))
+                .collect();
 
             if let Ok(mut guard) = shared.lock() {
-                *guard = readings;
+                *guard = gpus;
             }
 
             thread::sleep(REFRESH);
@@ -34,21 +36,18 @@ pub fn spawn_sensor_thread(shared: SharedTemperatures) {
     });
 }
 
-fn read_nvidia_gpus(nvml: &Nvml, out: &mut Vec<TemperatureReading>) {
-    let count = nvml.device_count().unwrap_or(0);
+/// Lee una GPU. Devuelve `None` si no se pudo leer lo esencial.
+fn read_gpu(device: &Device<'_>) -> Option<GpuInfo> {
+    let memory = device.memory_info().ok()?;
 
-    for index in 0..count {
-        let Ok(device) = nvml.device_by_index(index) else { continue };
-        let Ok(temp) = device.temperature(TemperatureSensor::Gpu) else { continue };
-
-        out.push(TemperatureReading {
-            label: device.name().unwrap_or_else(|_| format!("GPU {index}")),
-            kind: "gpu".into(),
-            celsius: temp as f32,
-            critical: device
-                .temperature_threshold(TemperatureThreshold::Slowdown)
-                .ok()
-                .map(|t| t as f32),
-        });
-    }
+    Some(GpuInfo {
+        name: device.name().unwrap_or_else(|_| "GPU".into()),
+        usage: device.utilization_rates().map(|u| u.gpu).unwrap_or(0),
+        temperature: device.temperature(TemperatureSensor::Gpu).ok()?,
+        temperature_limit: device
+            .temperature_threshold(TemperatureThreshold::Slowdown)
+            .ok(),
+        memory_used: memory.used,
+        memory_total: memory.total,
+    })
 }

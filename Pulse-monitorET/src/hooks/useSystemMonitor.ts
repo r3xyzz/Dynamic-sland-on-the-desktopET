@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { ProcessInfo, Snapshot, SystemInfo, TemperatureReading } from "../types";
+import type { GpuInfo, ProcessInfo, Snapshot, SystemInfo } from "../types";
 
 /** Cuántos puntos guardamos para los gráficos (60 = último minuto). */
 export const HISTORY_SIZE = 60;
@@ -8,6 +8,7 @@ export const HISTORY_SIZE = 60;
 export interface History {
   cpu: number[];
   memory: number[];
+  gpu: number[];
   netRx: number[];
 }
 
@@ -16,12 +17,18 @@ function pushLimited(list: number[], value: number): number[] {
   return [...list, value].slice(-HISTORY_SIZE);
 }
 
-export function useSystemMonitor(intervalMs = 1000) {
+interface MonitorOptions {
+  intervalMs?: number;
+  /** Leer procesos es lo más costoso: solo se piden cuando se van a mostrar. */
+  withProcesses?: boolean;
+}
+
+export function useSystemMonitor({ intervalMs = 1000, withProcesses = true }: MonitorOptions = {}) {
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [gpus, setGpus] = useState<GpuInfo[]>([]);
   const [processes, setProcesses] = useState<ProcessInfo[]>([]);
-  const [temperatures, setTemperatures] = useState<TemperatureReading[]>([]);
-  const [history, setHistory] = useState<History>({ cpu: [], memory: [], netRx: [] });
+  const [history, setHistory] = useState<History>({ cpu: [], memory: [], gpu: [], netRx: [] });
   const [error, setError] = useState<string | null>(null);
 
   // 1) Datos fijos: se piden una sola vez al montar el componente
@@ -37,20 +44,19 @@ export function useSystemMonitor(intervalMs = 1000) {
 
     async function tick() {
       try {
-        const [snap, procs, temps] = await Promise.all([
+        const [snap, gpuList] = await Promise.all([
           invoke<Snapshot>("get_snapshot"),
-          invoke<ProcessInfo[]>("get_top_processes", { limit: 8 }),
-          invoke<TemperatureReading[]>("get_temperatures"),
+          invoke<GpuInfo[]>("get_gpus"),
         ]);
         if (cancelled) return;
 
         setSnapshot(snap);
-        setProcesses(procs);
-        setTemperatures(temps);
+        setGpus(gpuList);
         setError(null);
         setHistory((prev) => ({
           cpu: pushLimited(prev.cpu, snap.cpuUsage),
           memory: pushLimited(prev.memory, (snap.memoryUsed / Math.max(snap.memoryTotal, 1)) * 100),
+          gpu: pushLimited(prev.gpu, gpuList[0]?.usage ?? 0),
           netRx: pushLimited(prev.netRx, snap.netRxPerSec),
         }));
       } catch (e) {
@@ -68,7 +74,29 @@ export function useSystemMonitor(intervalMs = 1000) {
     };
   }, [intervalMs]);
 
-  return { info, snapshot, processes, temperatures, history, error };
+  // 3) Procesos: solo mientras `withProcesses` sea true (isla abierta)
+  useEffect(() => {
+    if (!withProcesses) return;
+    let cancelled = false;
+
+    async function load() {
+      try {
+        const list = await invoke<ProcessInfo[]>("get_top_processes", { limit: 6 });
+        if (!cancelled) setProcesses(list);
+      } catch (e) {
+        if (!cancelled) setError(String(e));
+      }
+    }
+
+    load();
+    const id = setInterval(load, intervalMs);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [withProcesses, intervalMs]);
+
+  return { info, snapshot, gpus, processes, history, error };
 }
 
 // Qué hace (el archivo más importante del front):
