@@ -3,6 +3,7 @@ mod gpu;
 mod island;
 mod models;
 mod monitor;
+mod tray;
 
 use std::sync::{Arc, Mutex};
 
@@ -36,6 +37,9 @@ pub fn run() {
             island::place_top_center(&window)?;
             window.show()?; // empieza oculta (tauri.conf.json) para no verla "saltar"
             island::spawn_click_through_thread(window, hover_zone);
+
+            // Ícono en la bandeja del sistema con el menú de clic derecho
+            tray::create_tray(app.handle())?;
             Ok(())
         })
         // Registramos los comandos que React puede llamar
