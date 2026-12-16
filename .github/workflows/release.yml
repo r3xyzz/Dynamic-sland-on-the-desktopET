@@ -1,0 +1,87 @@
+# Compila Pulse Monitor para Windows y publica un Release en GitHub.
+#
+# Cómo usarlo: crea y sube una etiqueta de versión, por ejemplo:
+#   git tag v0.2.0
+#   git push origin v0.2.0
+# GitHub compila la app en sus servidores (~10-15 min) y crea el Release
+# con el instalador, el .msi y el .exe portable listos para descargar.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # necesario para crear el Release y subir los archivos
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: Pulse-monitorET # el proyecto está en esta subcarpeta
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: Pulse-monitorET/package-lock.json
+
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Caché de Rust (compila más rápido la próxima vez)
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: Pulse-monitorET/src-tauri -> target
+
+      - name: Instalar dependencias del frontend
+        run: npm ci
+
+      - name: Compilar y crear el Release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: Pulse-monitorET
+          tagName: ${{ github.ref_name }}
+          releaseName: Pulse Monitor ${{ github.ref_name }}
+          releaseDraft: false
+          prerelease: false
+          releaseBody: |
+            Monitor del sistema para Windows con forma de **isla dinámica**: CPU, RAM, GPU (uso y temperatura) y disco siempre a la vista. Pasa el mouse por encima para ver toda la información.
+
+            ## ¿Qué descargo?
+            | Archivo | Para qué |
+            |---|---|
+            | `Pulse.Monitor_..._x64-setup.exe` | **Recomendado.** Instalador normal (acceso directo en el menú Inicio). |
+            | `Pulse.Monitor_..._x64_en-US.msi` | Instalador `.msi` (para instalaciones administradas). |
+            | `Pulse.Monitor_..._x64_portable.exe` | Sin instalar: descargas y ejecutas. |
+
+            ## Requisitos
+            - Windows 10 u 11 (64 bits).
+            - La temperatura y el uso de GPU solo aparecen con tarjetas **NVIDIA**.
+
+            ## "Windows protegió su PC"
+            La app no está firmada digitalmente (un certificado cuesta dinero), así que Windows SmartScreen puede mostrar un aviso. Haz clic en **Más información → Ejecutar de todas formas**.
+
+            ## Cómo se usa
+            - Pasa el mouse sobre la píldora para desplegarla; agárrala de arriba para moverla (incluso a otro monitor).
+            - Ícono junto al reloj: clic izquierdo muestra/oculta, clic derecho → **Volver arriba al centro** o **Salir**.
+
+      - name: Subir también el .exe portable
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $name = "Pulse.Monitor_${version}_x64_portable.exe"
+          Copy-Item src-tauri/target/release/pulse-monitor.exe $name
+          gh release upload "${{ github.ref_name }}" $name --clobber
