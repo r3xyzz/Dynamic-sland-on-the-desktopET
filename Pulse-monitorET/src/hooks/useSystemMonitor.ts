@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import type { ProcessInfo, Snapshot, SystemInfo } from "../types";
+import type { ProcessInfo, Snapshot, SystemInfo, TemperatureReading } from "../types";
 
 /** Cuántos puntos guardamos para los gráficos (60 = último minuto). */
 export const HISTORY_SIZE = 60;
@@ -20,6 +20,7 @@ export function useSystemMonitor(intervalMs = 1000) {
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [processes, setProcesses] = useState<ProcessInfo[]>([]);
+  const [temperatures, setTemperatures] = useState<TemperatureReading[]>([]);
   const [history, setHistory] = useState<History>({ cpu: [], memory: [], netRx: [] });
   const [error, setError] = useState<string | null>(null);
 
@@ -36,14 +37,16 @@ export function useSystemMonitor(intervalMs = 1000) {
 
     async function tick() {
       try {
-        const [snap, procs] = await Promise.all([
+        const [snap, procs, temps] = await Promise.all([
           invoke<Snapshot>("get_snapshot"),
           invoke<ProcessInfo[]>("get_top_processes", { limit: 8 }),
+          invoke<TemperatureReading[]>("get_temperatures"),
         ]);
         if (cancelled) return;
 
         setSnapshot(snap);
         setProcesses(procs);
+        setTemperatures(temps);
         setError(null);
         setHistory((prev) => ({
           cpu: pushLimited(prev.cpu, snap.cpuUsage),
@@ -65,7 +68,7 @@ export function useSystemMonitor(intervalMs = 1000) {
     };
   }, [intervalMs]);
 
-  return { info, snapshot, processes, history, error };
+  return { info, snapshot, processes, temperatures, history, error };
 }
 
 // Qué hace (el archivo más importante del front):

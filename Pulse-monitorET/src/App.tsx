@@ -5,10 +5,11 @@ import { Sparkline } from "./components/Sparkline";
 import { CoreGrid } from "./components/CoreGrid";
 import { DiskList } from "./components/DiskList";
 import { ProcessTable } from "./components/ProcessTable";
+import { TemperatureList } from "./components/TemperatureList";
 import { formatBytes, formatPercent, formatUptime } from "./utils/format";
 
 function App() {
-  const { info, snapshot, processes, history, error } = useSystemMonitor();
+  const { info, snapshot, processes, temperatures, history, error } = useSystemMonitor();
 
   if (error) return <div className="status error">Error: {error}</div>;
   if (!info || !snapshot) return <div className="status">Cargando…</div>;
@@ -53,7 +54,7 @@ function App() {
         </StatCard>
       </div>
 
-      <div className="grid grid-2">
+      <div className="grid grid-3">
         <section className="card">
           <header className="card-title">Uso por hilo</header>
           <CoreGrid cores={snapshot.cpuPerCore} />
@@ -61,6 +62,10 @@ function App() {
         <section className="card">
           <header className="card-title">Discos</header>
           <DiskList disks={snapshot.disks} />
+        </section>
+        <section className="card">
+          <header className="card-title">Temperaturas</header>
+          <TemperatureList temperatures={temperatures} />
         </section>
       </div>
 

@@ -1,8 +1,9 @@
 use std::sync::Mutex;
 use tauri::State;
 
-use crate::models::{ProcessInfo, Snapshot, SystemInfo};
+use crate::models::{ProcessInfo, Snapshot, SystemInfo, TemperatureReading};
 use crate::monitor::Monitor;
+use crate::sensors::SharedTemperatures;
 
 /// Estado global de la app: un Monitor protegido por un Mutex.
 pub struct AppState(pub Mutex<Monitor>);
@@ -26,4 +27,14 @@ pub async fn get_top_processes(
 ) -> Result<Vec<ProcessInfo>, String> {
     let mut monitor = state.0.lock().map_err(|e| e.to_string())?;
     Ok(monitor.top_processes(limit.unwrap_or(10)))
+}
+/// Estado con las temperaturas que actualiza el hilo de sensores.
+pub struct TemperatureState(pub SharedTemperatures);
+
+#[tauri::command]
+pub async fn get_temperatures(
+    state: State<'_, TemperatureState>,
+) -> Result<Vec<TemperatureReading>, String> {
+    let temps = state.0.lock().map_err(|e| e.to_string())?;
+    Ok(temps.clone())
 }

@@ -23,6 +23,7 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = "0.37"
+nvml-wrapper = "0.11"  # temperatura de GPUs NVIDIA (usa el driver ya instalado)
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
