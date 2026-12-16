@@ -16,9 +16,14 @@ const TOP_OFFSET = 8;
 const OPEN_DELAY_MS = 120;
 const CLOSE_DELAY_MS = 300;
 
+/** Tiempo mínimo de arrastre antes de volver a escuchar el mouse normalmente. */
+const DRAG_GRACE_MS = 400;
+
 export function Island() {
   const [expanded, setExpanded] = useState(false);
   const timer = useRef<number | undefined>(undefined);
+  // Momento en que empezó el arrastre (null = no se está arrastrando)
+  const dragStartedAt = useRef<number | null>(null);
 
   // Los procesos solo se leen con la isla abierta (ahorra CPU)
   const { info, snapshot, gpus, processes, history, error } = useSystemMonitor({
@@ -48,12 +53,42 @@ export function Island() {
     timer.current = window.setTimeout(action, delay);
   }
 
+  /** Al presionar la parte superior de la isla abierta: empezar a moverla. */
+  function handleDragStart(event: React.MouseEvent) {
+    // Solo con el botón izquierdo, y no si se presionó un botón (ej: la ✕)
+    if (event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
+
+    dragStartedAt.current = Date.now();
+    window.clearTimeout(timer.current); // que no se cierre mientras la movemos
+    invoke("start_drag").catch(console.error);
+  }
+
+  /** Mientras Windows mueve la ventana, el navegador puede creer que el mouse "salió". */
+  function handleMouseLeave() {
+    if (dragStartedAt.current !== null) return; // estamos arrastrando: ignorar
+    schedule(() => setExpanded(false), CLOSE_DELAY_MS);
+  }
+
+  /** El primer movimiento del mouse después de soltar indica que el arrastre terminó. */
+  function handleMouseMove() {
+    if (dragStartedAt.current !== null && Date.now() - dragStartedAt.current > DRAG_GRACE_MS) {
+      dragStartedAt.current = null;
+    }
+  }
+
   function renderContent() {
     if (error) return <div className="island-message error">⚠ {error}</div>;
     if (!info || !snapshot) return <div className="island-message">Cargando…</div>;
     if (expanded) {
       return (
-        <IslandExpanded info={info} snapshot={snapshot} gpus={gpus} processes={processes} history={history} />
+        <IslandExpanded
+          info={info}
+          snapshot={snapshot}
+          gpus={gpus}
+          processes={processes}
+          history={history}
+          onDragStart={handleDragStart}
+        />
       );
     }
     return <IslandCompact snapshot={snapshot} gpu={gpus[0]} />;
@@ -64,7 +99,8 @@ export function Island() {
       className={`island ${expanded ? "expanded" : ""}`}
       style={{ width: size.width, height: size.height, top: TOP_OFFSET }}
       onMouseEnter={() => schedule(() => setExpanded(true), OPEN_DELAY_MS)}
-      onMouseLeave={() => schedule(() => setExpanded(false), CLOSE_DELAY_MS)}
+      onMouseLeave={handleMouseLeave}
+      onMouseMove={handleMouseMove}
     >
       {/* El contenido tiene el tamaño final fijo, así la isla lo "revela" al crecer.
           La `key` distinta hace que React lo vuelva a crear y la animación de entrada se repita. */}

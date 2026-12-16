@@ -1,6 +1,8 @@
 /* ---------- Variables de color ---------- */
 :root {
   --island: #000;      /* la isla es negra pura, como en el iPhone */
+  /* Isla abierta: negro semi-transparente. Sube o baja el 0.72 (0 = invisible, 1 = sólido) */
+  --island-expanded: rgba(0, 0, 0, 0.72);
   --card: #121419;
   --border: #23262e;
   --track: #1f232b;
@@ -61,10 +63,18 @@ body {
     width 0.45s var(--ease-island),
     height 0.45s var(--ease-island),
     border-radius 0.45s var(--ease-island),
+    background-color 0.45s ease,
     box-shadow 0.45s ease;
 }
 
 .island.expanded {
+  /* Las variables se pueden cambiar solo dentro de un elemento:
+     aquí las tarjetas y barras también se vuelven semi-transparentes */
+  --card: rgba(255, 255, 255, 0.05);
+  --border: rgba(255, 255, 255, 0.09);
+  --track: rgba(255, 255, 255, 0.1);
+
+  background: var(--island-expanded);
   border-radius: 28px;
   box-shadow:
     0 18px 40px rgba(0, 0, 0, 0.45),
@@ -179,9 +189,28 @@ body {
 }
 
 .island-header {
+  position: relative;
+  cursor: grab;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+}
+
+/* Rayita gris arriba al centro: indica que de aquí se agarra */
+.drag-handle {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: background 0.2s ease;
+}
+
+.island-header:hover .drag-handle {
+  background: rgba(255, 255, 255, 0.45);
 }
 
 .island-header h1 {
@@ -194,7 +223,7 @@ body {
   height: 28px;
   border: none;
   border-radius: 50%;
-  background: #1c1f26;
+  background: rgba(255, 255, 255, 0.08);
   color: var(--muted);
   font-size: 12px;
   cursor: pointer;
@@ -347,8 +376,29 @@ body {
   transition: width 0.4s ease;
 }
 
+.bar-fill.warn {
+  background: var(--warn);
+}
+
 .bar-fill.danger {
   background: var(--danger);
+}
+
+.disk-percent {
+  display: inline-block;
+  min-width: 4ch;
+  margin-left: 8px;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.disk-percent.warn {
+  color: var(--warn);
+}
+
+.disk-percent.danger {
+  color: var(--danger);
 }
 
 /* ---------- Tabla de procesos ---------- */

@@ -15,16 +15,20 @@ interface IslandExpandedProps {
   gpus: GpuInfo[];
   processes: ProcessInfo[];
   history: History;
+  /** Se llama al presionar la parte superior: desde ahí se arrastra la isla */
+  onDragStart: (event: React.MouseEvent) => void;
 }
 
 /** La isla abierta: toda la información del sistema. */
-export function IslandExpanded({ info, snapshot, gpus, processes, history }: IslandExpandedProps) {
+export function IslandExpanded({ info, snapshot, gpus, processes, history, onDragStart }: IslandExpandedProps) {
   const memoryPercent = (snapshot.memoryUsed / Math.max(snapshot.memoryTotal, 1)) * 100;
   const gpu = gpus[0];
 
   return (
     <div className="island-expanded">
-      <header className="island-header">
+      {/* Parte superior: se puede agarrar para mover la isla por el escritorio */}
+      <header className="island-header" onMouseDown={onDragStart} title="Arrastra para mover">
+        <div className="drag-handle" />
         <div>
           <h1>Pulse Monitor</h1>
           <p className="muted">

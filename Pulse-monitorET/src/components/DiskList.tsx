@@ -13,18 +13,23 @@ export function DiskList({ disks }: DiskListProps) {
         const percent = disk.totalSpace > 0 ? (used / disk.totalSpace) * 100 : 0;
         const label = disk.name || "Disco local";
         const drive = disk.mountPoint.replace(/\\$/, ""); // "C:\" -> "C:"
+        // Amarillo desde 80% y rojo desde 90% (un disco al 70% es normal)
+        const level = percent > 90 ? "danger" : percent > 80 ? "warn" : "";
 
         return (
           <div key={disk.mountPoint} className="disk">
             <div className="disk-header">
               <span>{label} ({drive})</span>
-              <span className="muted">
-                {formatBytes(used)} / {formatBytes(disk.totalSpace)}
+              <span>
+                <span className="muted">
+                  {formatBytes(used)} / {formatBytes(disk.totalSpace)}
+                </span>
+                <span className={`disk-percent ${level}`}>{percent.toFixed(0)}%</span>
               </span>
             </div>
             <div className="bar">
               <div
-                className={`bar-fill ${percent > 90 ? "danger" : ""}`}
+                className={`bar-fill ${level}`}
                 style={{ width: `${percent}%` }}
               />
             </div>

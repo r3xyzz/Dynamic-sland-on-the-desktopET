@@ -49,6 +49,7 @@ pub fn run() {
             commands::get_top_processes,
             commands::get_gpus,
             commands::set_hover_zone,
+            commands::start_drag,
             commands::exit_app,
         ])
         .run(tauri::generate_context!())

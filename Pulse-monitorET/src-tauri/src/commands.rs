@@ -1,5 +1,5 @@
 use std::sync::Mutex;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, WebviewWindow};
 
 use crate::gpu::SharedGpus;
 use crate::island::{HoverZone, SharedZone};
@@ -48,6 +48,13 @@ pub async fn set_hover_zone(state: State<'_, IslandState>, zone: HoverZone) -> R
     let mut current = state.0.lock().map_err(|e| e.to_string())?;
     *current = zone;
     Ok(())
+}
+
+/// Empieza a mover la ventana con el mouse (como arrastrar una barra de título).
+/// Windows se encarga del resto: seguir el mouse, cambiar de monitor, etc.
+#[tauri::command]
+pub async fn start_drag(window: WebviewWindow) -> Result<(), String> {
+    window.start_dragging().map_err(|e| e.to_string())
 }
 
 /// Cierra la aplicación (la ventana no tiene barra de título ni botón cerrar).
