@@ -5,11 +5,13 @@ interface NowPlayingProps {
   media: MediaInfo | null;
   /** Carátula como data URL, o null si la app no manda */
   cover: string | null;
+  /** La carátula ya es el fondo de la isla (fondo "Miniatura del reproductor") */
+  hideCover?: boolean;
   onControl: (action: MediaAction) => void;
 }
 
 /** Tarjeta "Reproduciendo": carátula, canción, barra de progreso y botones. */
-export function NowPlaying({ media, cover, onControl }: NowPlayingProps) {
+export function NowPlaying({ media, cover, hideCover = false, onControl }: NowPlayingProps) {
   if (!media) {
     return (
       <section className="card now-playing empty">
@@ -29,7 +31,7 @@ export function NowPlaying({ media, cover, onControl }: NowPlayingProps) {
 
   return (
     <section className="card now-playing">
-      {cover ? (
+      {hideCover ? null : cover ? (
         <img className="np-cover" src={cover} alt="" />
       ) : (
         <div className="np-cover placeholder">♪</div>

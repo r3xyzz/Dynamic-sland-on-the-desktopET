@@ -1,6 +1,6 @@
 [package]
 name = "pulse-monitor"
-version = "0.4.0"
+version = "0.5.0"
 description = "Monitor de sistema para Windows"
 authors = ["r3xyzz"]
 edition = "2024"

@@ -86,6 +86,32 @@ body {
   background: var(--island);
 }
 
+/* Fondo "Miniatura del reproductor": la carátula de lo que suena, difuminada
+   y oscurecida para que el texto se siga leyendo. */
+.island-cover-bg {
+  position: absolute;
+  inset: -12px; /* más grande que la isla: el difuminado no deja bordes claros */
+  background-size: cover;
+  background-position: center;
+  filter: blur(6px) saturate(1.2);
+  opacity: 0.55;
+  animation: cover-bg-in 0.5s ease both;
+}
+
+/* Capa oscura encima de la carátula */
+.island-cover-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.6));
+}
+
+@keyframes cover-bg-in {
+  from {
+    opacity: 0;
+  }
+}
+
 /* El contenido ya tiene su tamaño final y queda centrado arriba:
    la isla lo va "revelando" mientras crece. */
 .island-content {
