@@ -18,6 +18,11 @@ export function temperatureLevel(celsius: number, limit: number | null): Level {
   return "ok";
 }
 
+/** Nivel de la temperatura de un disco. Si no informa su límite, usamos 70 °C. */
+export function diskTemperatureLevel(disk: DiskInfo): Level {
+  return temperatureLevel(disk.temperature ?? 0, disk.temperatureLimit ?? 70);
+}
+
 /** Porcentaje usado de un disco. */
 export function diskUsedPercent(disk: DiskInfo): number {
   if (disk.totalSpace <= 0) return 0;

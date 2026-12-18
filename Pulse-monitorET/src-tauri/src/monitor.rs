@@ -1,6 +1,7 @@
 use std::time::Instant;
 use sysinfo::{Disks, Networks, ProcessesToUpdate, System};
 
+use crate::disk_temp::SharedDiskTemps;
 use crate::models::{DiskInfo, ProcessInfo, Snapshot, SystemInfo};
 
 /// Guarda los lectores de sysinfo para reutilizarlos entre llamadas.
@@ -8,15 +9,18 @@ pub struct Monitor {
     sys: System,
     networks: Networks,
     disks: Disks,
+    /// Temperaturas que actualiza el hilo de disk_temp.rs
+    disk_temps: SharedDiskTemps,
     last_net_refresh: Instant,
 }
 
 impl Monitor {
-    pub fn new() -> Self {
+    pub fn new(disk_temps: SharedDiskTemps) -> Self {
         Self {
             sys: System::new_all(),
             networks: Networks::new_with_refreshed_list(),
             disks: Disks::new_with_refreshed_list(),
+            disk_temps,
             last_net_refresh: Instant::now(),
         }
     }
@@ -56,7 +60,10 @@ impl Monitor {
                 (rx + data.received(), tx + data.transmitted())
             });
 
-        // 3. Armar la respuesta
+        // 3. Temperaturas de los discos (las lee otro hilo; aquí solo las copiamos)
+        let disk_temps = self.disk_temps.lock().map(|t| t.clone()).unwrap_or_default();
+
+        // 4. Armar la respuesta
         Snapshot {
             cpu_usage: self.sys.global_cpu_usage(),
             cpu_per_core: self.sys.cpus().iter().map(|cpu| cpu.cpu_usage()).collect(),
@@ -70,11 +77,17 @@ impl Monitor {
                 .disks
                 .list()
                 .iter()
-                .map(|disk| DiskInfo {
-                    name: disk.name().to_string_lossy().into_owned(),
-                    mount_point: disk.mount_point().to_string_lossy().into_owned(),
-                    total_space: disk.total_space(),
-                    available_space: disk.available_space(),
+                .map(|disk| {
+                    let mount_point = disk.mount_point().to_string_lossy().into_owned();
+                    let temp = disk_temps.get(&mount_point);
+                    DiskInfo {
+                        name: disk.name().to_string_lossy().into_owned(),
+                        total_space: disk.total_space(),
+                        available_space: disk.available_space(),
+                        temperature: temp.map(|t| t.celsius),
+                        temperature_limit: temp.and_then(|t| t.limit),
+                        mount_point,
+                    }
                 })
                 .collect(),
         }
