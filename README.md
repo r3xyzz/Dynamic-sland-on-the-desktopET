@@ -42,6 +42,7 @@ CPU, RAM, GPU y disco siempre a la vista en una píldora arriba de la pantalla. 
   - **Red**: velocidad de bajada y subida.
   - **Discos**: espacio usado, % y temperatura de todos los discos conectados (NVMe, SSD y discos duros).
   - **Procesos** que más CPU consumen.
+- 🎵 **Reproduciendo ahora** (en la isla abierta): la canción o el video que suena en Spotify, YouTube, YouTube Music u otra app, con carátula, barra de progreso y botones anterior / pausa / siguiente.
 - 🎨 **Colores de alerta**: verde, amarillo y rojo según qué tan cargado está cada componente.
 - ✋ **Se puede mover**: abierta, agárrala de la parte superior y llévala a cualquier parte, incluso a otro monitor.
 - 🔔 **Ícono en la bandeja del sistema** (junto al reloj): mostrar/ocultar, volver arriba al centro, elegir el fondo (negro o semi-transparente), **iniciar con Windows** o salir.
@@ -144,6 +145,7 @@ Pulse-monitorET/
     │   ├── monitor.rs            # CPU, RAM, red, discos, procesos (sysinfo)
     │   ├── gpu.rs                # GPU NVIDIA (NVML)
     │   ├── disk_temp.rs          # Temperatura de los discos (API de Windows)
+    │   ├── media.rs              # Lo que suena ahora y sus botones (API multimedia de Windows)
     │   ├── island.rs             # Posición y click-through de la ventana
     │   ├── tray.rs               # Ícono y menú de la bandeja
     │   ├── updater.rs            # "Buscar actualizaciones" desde GitHub

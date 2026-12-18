@@ -318,6 +318,128 @@ body {
   color: var(--danger);
 }
 
+/* ---------- Reproductor ---------- */
+.now-playing {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 92px;
+  flex-shrink: 0;
+}
+
+.np-cover {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--track);
+}
+
+.np-cover.placeholder {
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  color: var(--muted);
+}
+
+.np-info {
+  flex: 1;
+  min-width: 0; /* deja que los textos largos se corten con "…" */
+}
+
+.np-info .card-title {
+  margin-bottom: 2px;
+}
+
+.np-app {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.np-title,
+.np-artist {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.np-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.np-artist {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.np-timeline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.np-timeline .bar {
+  flex: 1;
+  height: 4px;
+}
+
+.bar-fill.np-progress {
+  background: var(--accent-3);
+  transition: width 1s linear; /* avanza suave entre lectura y lectura */
+}
+
+.np-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.np-button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.np-button svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.np-button.main {
+  width: 40px;
+  height: 40px;
+  background: var(--text);
+  color: #000;
+}
+
+.np-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.np-button.main:hover:not(:disabled) {
+  background: #fff;
+}
+
+.np-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
 /* ---------- Núcleos ---------- */
 .core-grid {
   display: grid;
