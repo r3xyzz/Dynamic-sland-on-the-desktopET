@@ -19,6 +19,8 @@ interface IslandExpandedProps {
   /** Lo que suena ahora, su carátula y los botones del reproductor */
   media: MediaInfo | null;
   cover: string | null;
+  /** true si la carátula se está usando de fondo de la isla: no repetirla en la tarjeta */
+  coverIsBackground: boolean;
   onMediaControl: (action: MediaAction) => void;
   /** Se llama al presionar la parte superior: desde ahí se arrastra la isla */
   onDragStart: (event: React.MouseEvent) => void;
@@ -33,6 +35,7 @@ export function IslandExpanded({
   history,
   media,
   cover,
+  coverIsBackground,
   onMediaControl,
   onDragStart,
 }: IslandExpandedProps) {
@@ -101,7 +104,7 @@ export function IslandExpanded({
         </StatCard>
       </div>
 
-      <NowPlaying media={media} cover={cover} onControl={onMediaControl} />
+      <NowPlaying media={media} cover={cover} hideCover={coverIsBackground} onControl={onMediaControl} />
 
       <div className="grid grid-2">
         <section className="card">

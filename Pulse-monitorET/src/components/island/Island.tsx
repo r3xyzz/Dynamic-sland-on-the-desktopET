@@ -25,11 +25,12 @@ const DRAG_GRACE_MS = 400;
  * Fondo de la isla abierta, elegido en el menú de la bandeja (src-tauri/src/tray.rs).
  * Se guarda en localStorage para recordarlo la próxima vez que se abra la app.
  */
-type Background = "solid" | "translucent";
+type Background = "solid" | "translucent" | "cover";
 const BACKGROUND_KEY = "pulse-monitor.background";
 
 function loadBackground(): Background {
-  return localStorage.getItem(BACKGROUND_KEY) === "solid" ? "solid" : "translucent";
+  const saved = localStorage.getItem(BACKGROUND_KEY);
+  return saved === "solid" || saved === "cover" ? saved : "translucent";
 }
 
 export function Island() {
@@ -47,6 +48,10 @@ export function Island() {
   const { media, cover, control } = useNowPlaying(expanded);
 
   const size = expanded ? EXPANDED : COMPACT;
+
+  // Fondo "Miniatura del reproductor": la carátula pasa a ser el fondo de la isla abierta
+  // (y sale de la tarjeta). Si no suena nada o la app no manda carátula, queda semi-transparente.
+  const coverBackground = background === "cover" && expanded && cover ? cover : null;
 
   // Avisar a Rust qué parte de la ventana es la isla. Fuera de esa zona,
   // los clics pasan a las ventanas de abajo (ver src-tauri/src/island.rs).
@@ -119,6 +124,7 @@ export function Island() {
           history={history}
           media={media}
           cover={cover}
+          coverIsBackground={coverBackground !== null}
           onMediaControl={control}
           onDragStart={handleDragStart}
         />
@@ -129,12 +135,15 @@ export function Island() {
 
   return (
     <div
-      className={`island ${expanded ? "expanded" : ""} ${background}`}
+      className={`island ${expanded ? "expanded" : ""} ${coverBackground ? "translucent" : background}`}
       style={{ width: size.width, height: size.height, top: TOP_OFFSET }}
       onMouseEnter={() => schedule(() => setExpanded(true), OPEN_DELAY_MS)}
       onMouseLeave={handleMouseLeave}
       onMouseMove={handleMouseMove}
     >
+      {coverBackground && (
+        <div className="island-cover-bg" style={{ backgroundImage: `url("${coverBackground}")` }} />
+      )}
       {/* El contenido tiene el tamaño final fijo, así la isla lo "revela" al crecer.
           La `key` distinta hace que React lo vuelva a crear y la animación de entrada se repita. */}
       <div

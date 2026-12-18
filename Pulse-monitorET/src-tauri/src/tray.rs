@@ -2,7 +2,7 @@
 //!
 //! - Clic izquierdo: muestra u oculta la isla.
 //! - Clic derecho: menú con "Mostrar / ocultar isla", "Volver arriba al centro",
-//!   el submenú "Fondo" (negro o semi-transparente), "Iniciar con Windows",
+//!   el submenú "Fondo" (negro, semi-transparente o la carátula de lo que suena), "Iniciar con Windows",
 //!   "Buscar actualizaciones" y "Salir".
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -20,6 +20,8 @@ const MENU_QUIT: &str = "quit";
 /// Fondos posibles de la isla abierta. Los mismos textos usa React (Island.tsx).
 pub const BACKGROUND_SOLID: &str = "solid";
 pub const BACKGROUND_TRANSLUCENT: &str = "translucent";
+/// La carátula de la música que suena, de fondo de la isla abierta
+pub const BACKGROUND_COVER: &str = "cover";
 
 /// Evento que le avisa a React que se eligió otro fondo en el menú.
 const BACKGROUND_EVENT: &str = "background-changed";
@@ -29,6 +31,7 @@ const BACKGROUND_EVENT: &str = "background-changed";
 pub struct BackgroundMenu {
     solid: CheckMenuItem<Wry>,
     translucent: CheckMenuItem<Wry>,
+    cover: CheckMenuItem<Wry>,
 }
 
 impl BackgroundMenu {
@@ -36,6 +39,7 @@ impl BackgroundMenu {
     pub fn select(&self, mode: &str) -> tauri::Result<()> {
         self.solid.set_checked(mode == BACKGROUND_SOLID)?;
         self.translucent.set_checked(mode == BACKGROUND_TRANSLUCENT)?;
+        self.cover.set_checked(mode == BACKGROUND_COVER)?;
         Ok(())
     }
 }
@@ -56,7 +60,15 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let background = Submenu::with_items(app, "Fondo", true, &[&solid, &translucent])?;
+    let cover = CheckMenuItem::with_id(
+        app,
+        BACKGROUND_COVER,
+        "Miniatura del reproductor",
+        true,
+        false,
+        None::<&str>,
+    )?;
+    let background = Submenu::with_items(app, "Fondo", true, &[&solid, &translucent, &cover])?;
 
     // Casilla "Iniciar con Windows": marcada si ya está registrada para arrancar sola
     let autostart_enabled = app.autolaunch().is_enabled().unwrap_or(false);
@@ -88,7 +100,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     )?;
 
     // Tauri guarda las casillas para usarlas en set_background (commands.rs)
-    app.manage(BackgroundMenu { solid, translucent });
+    app.manage(BackgroundMenu { solid, translucent, cover });
 
     let mut builder = TrayIconBuilder::with_id("main")
         .tooltip("Pulse Monitor")
@@ -98,7 +110,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(move |app, event| match event.id.as_ref() {
             MENU_TOGGLE => toggle_island(app),
             MENU_RESET_POSITION => reset_position(app),
-            mode @ (BACKGROUND_SOLID | BACKGROUND_TRANSLUCENT) => change_background(app, mode),
+            mode @ (BACKGROUND_SOLID | BACKGROUND_TRANSLUCENT | BACKGROUND_COVER) => change_background(app, mode),
             MENU_AUTOSTART => toggle_autostart(app, &autostart),
             MENU_UPDATE => crate::updater::check_for_updates(app.clone()),
             MENU_QUIT => app.exit(0),
