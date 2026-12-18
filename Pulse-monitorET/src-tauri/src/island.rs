@@ -10,7 +10,7 @@ use std::thread;
 use std::time::Duration;
 
 use serde::Deserialize;
-use tauri::{PhysicalPosition, WebviewWindow};
+use tauri::{Monitor, PhysicalPosition, WebviewWindow};
 
 /// Zona de la ventana que ocupa la isla, en píxeles CSS (lógicos)
 /// y relativa a la esquina superior izquierda de la ventana.
@@ -28,9 +28,23 @@ pub type SharedZone = Arc<Mutex<HoverZone>>;
 /// Cada cuánto se revisa la posición del mouse.
 const POLL: Duration = Duration::from_millis(50);
 
-/// Centra la ventana horizontalmente en la parte superior del monitor principal.
+/// Centra la ventana arriba en el monitor principal (al abrir la app).
 pub fn place_top_center(window: &WebviewWindow) -> tauri::Result<()> {
-    let Some(monitor) = window.primary_monitor()? else {
+    place_top_center_on(window, window.primary_monitor()?)
+}
+
+/// Centra la ventana arriba en el monitor donde está ahora la isla
+/// ("Volver arriba al centro"). Si no se sabe cuál es, usa el principal.
+pub fn place_top_center_current_monitor(window: &WebviewWindow) -> tauri::Result<()> {
+    let monitor = match window.current_monitor()? {
+        Some(monitor) => Some(monitor),
+        None => window.primary_monitor()?,
+    };
+    place_top_center_on(window, monitor)
+}
+
+fn place_top_center_on(window: &WebviewWindow, monitor: Option<Monitor>) -> tauri::Result<()> {
+    let Some(monitor) = monitor else {
         return Ok(());
     };
 

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { useHiddenSections } from "../../hooks/useHiddenSections";
 import { useNowPlaying } from "../../hooks/useNowPlaying";
 import { useSystemMonitor } from "../../hooks/useSystemMonitor";
 import { IslandCompact } from "./IslandCompact";
@@ -9,9 +10,12 @@ import { IslandExpanded } from "./IslandExpanded";
 /**
  * Tamaños de la isla en píxeles CSS.
  * La ventana (tauri.conf.json, 880×744) es un poco más grande para que quepa la sombra.
+ * El alto de la isla abierta depende de las secciones visibles: se mide (ver abajo);
+ * 704 es el alto con todas y el máximo que entra en la ventana.
  */
 const COMPACT = { width: 440, height: 38 };
-const EXPANDED = { width: 840, height: 704 };
+const EXPANDED_WIDTH = 840;
+const EXPANDED_MAX_HEIGHT = 704;
 const TOP_OFFSET = 8;
 
 /** Pequeñas esperas para que no se abra o cierre por pasar el mouse rápido. */
@@ -40,14 +44,31 @@ export function Island() {
   // Momento en que empezó el arrastre (null = no se está arrastrando)
   const dragStartedAt = useRef<number | null>(null);
 
-  // Los procesos solo se leen con la isla abierta (ahorra CPU)
-  const { info, snapshot, gpus, processes, history, error } = useSystemMonitor({
-    withProcesses: expanded,
-  });
-  // La música solo se muestra con la isla abierta
-  const { media, cover, control } = useNowPlaying(expanded);
+  const { shows } = useHiddenSections();
 
-  const size = expanded ? EXPANDED : COMPACT;
+  // Los procesos solo se leen con la isla abierta y si se muestran (ahorra CPU)
+  const { info, snapshot, gpus, processes, history, error } = useSystemMonitor({
+    withProcesses: expanded && shows("processes"),
+  });
+  // La música solo con la isla abierta, y si se usa (en la tarjeta o de fondo)
+  const { media, cover, control } = useNowPlaying(expanded && (shows("player") || background === "cover"));
+
+  // Alto real de la isla abierta, medido cada vez que cambia su contenido
+  const [expandedHeight, setExpandedHeight] = useState(EXPANDED_MAX_HEIGHT);
+  const observer = useRef<ResizeObserver | null>(null);
+  const measureExpanded = useCallback((node: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    if (!node) return;
+    observer.current = new ResizeObserver(() => {
+      setExpandedHeight(Math.min(Math.ceil(node.offsetHeight), EXPANDED_MAX_HEIGHT));
+    });
+    observer.current.observe(node);
+  }, []);
+
+  const size = useMemo(
+    () => (expanded ? { width: EXPANDED_WIDTH, height: expandedHeight } : COMPACT),
+    [expanded, expandedHeight],
+  );
 
   // Fondo "Miniatura del reproductor": la carátula pasa a ser el fondo de la isla abierta
   // (y sale de la tarjeta). Si no suena nada o la app no manda carátula, queda semi-transparente.
@@ -122,6 +143,7 @@ export function Island() {
           gpus={gpus}
           processes={processes}
           history={history}
+          shows={shows}
           media={media}
           cover={cover}
           coverIsBackground={coverBackground !== null}
@@ -141,15 +163,15 @@ export function Island() {
       onMouseLeave={handleMouseLeave}
       onMouseMove={handleMouseMove}
     >
-      {coverBackground && (
-        <div className="island-cover-bg" style={{ backgroundImage: `url("${coverBackground}")` }} />
-      )}
+      {coverBackground && <div className="island-cover-bg" style={{ backgroundImage: `url("${coverBackground}")` }} />}
       {/* El contenido tiene el tamaño final fijo, así la isla lo "revela" al crecer.
           La `key` distinta hace que React lo vuelva a crear y la animación de entrada se repita. */}
       <div
         key={expanded ? "expanded" : "compact"}
+        ref={expanded ? measureExpanded : undefined}
         className="island-content"
-        style={{ width: size.width, height: size.height }}
+        // Abierta: alto automático según las secciones visibles (lo medimos arriba)
+        style={{ width: size.width, height: expanded ? undefined : size.height }}
       >
         {renderContent()}
       </div>

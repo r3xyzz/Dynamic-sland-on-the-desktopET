@@ -57,6 +57,9 @@ export interface MediaInfo {
   coverId: number;
 }
 
+/** Secciones de la isla abierta que se pueden ocultar (mismos IDs que SECTIONS en tray.rs). */
+export type SectionId = "cpu" | "memory" | "gpu" | "network" | "player" | "cores" | "disks" | "processes";
+
 export type MediaAction = "play-pause" | "next" | "previous";
 
 export interface GpuInfo {
