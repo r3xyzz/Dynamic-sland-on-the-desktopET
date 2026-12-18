@@ -6,6 +6,7 @@ mod media;
 mod models;
 mod monitor;
 mod tray;
+mod tray_stats;
 mod updater;
 
 use std::collections::HashMap;
@@ -26,6 +27,7 @@ pub fn run() {
     // Datos de la GPU: el hilo de gpu.rs escribe, el comando get_gpus lee
     let gpus = Arc::new(Mutex::new(Vec::new()));
     gpu::spawn_gpu_thread(gpus.clone());
+    let tray_gpus = gpus.clone();
 
     // Temperatura de los discos: el hilo de disk_temp.rs escribe, el Monitor lee
     let disk_temps = Arc::new(Mutex::new(HashMap::new()));
@@ -70,6 +72,8 @@ pub fn run() {
 
             // Ícono en la bandeja del sistema con el menú de clic derecho
             tray::create_tray(app.handle())?;
+            // Con la isla oculta, CPU/RAM/GPU se ven como íconos en la bandeja
+            tray_stats::spawn_tray_stats_thread(app.handle().clone(), tray_gpus);
             Ok(())
         })
         // Registramos los comandos que React puede llamar
@@ -82,6 +86,7 @@ pub fn run() {
             commands::start_drag,
             commands::exit_app,
             commands::set_background,
+            commands::set_hidden_sections,
             commands::get_media,
             commands::get_media_cover,
             commands::media_control,

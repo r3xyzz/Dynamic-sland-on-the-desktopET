@@ -2,6 +2,7 @@
 //!
 //! - Clic izquierdo: muestra u oculta la isla.
 //! - Clic derecho: menú con "Mostrar / ocultar isla", "Volver arriba al centro",
+//!   "Mostrar en la isla abierta" (qué secciones se ven),
 //!   el submenú "Fondo" (negro, semi-transparente o la carátula de lo que suena), "Iniciar con Windows",
 //!   "Buscar actualizaciones" y "Salir".
 
@@ -14,6 +15,43 @@ use tauri_plugin_autostart::ManagerExt;
 const MENU_TOGGLE: &str = "toggle";
 const MENU_RESET_POSITION: &str = "reset-position";
 const MENU_AUTOSTART: &str = "autostart";
+
+/// Secciones de la isla abierta que se pueden ocultar. Los IDs son los mismos
+/// que usa React (IslandExpanded.tsx); en el menú van con el prefijo "section:".
+const SECTIONS: [(&str, &str); 8] = [
+    ("cpu", "CPU"),
+    ("memory", "Memoria"),
+    ("gpu", "GPU"),
+    ("network", "Red"),
+    ("player", "Reproductor"),
+    ("cores", "Uso por hilo"),
+    ("disks", "Discos"),
+    ("processes", "Procesos"),
+];
+const SECTION_PREFIX: &str = "section:";
+
+/// Evento que le avisa a React que se mostró u ocultó una sección.
+const SECTION_EVENT: &str = "section-toggled";
+
+/// Payload de SECTION_EVENT.
+#[derive(Clone, serde::Serialize)]
+struct SectionToggled {
+    id: String,
+    visible: bool,
+}
+
+/// Las casillas del submenú "Mostrar en la isla abierta".
+pub struct SectionsMenu(Vec<(&'static str, CheckMenuItem<Wry>)>);
+
+impl SectionsMenu {
+    /// Marca todas las secciones menos las de `hidden` (React lo llama al arrancar).
+    pub fn sync(&self, hidden: &[String]) -> tauri::Result<()> {
+        for (id, item) in &self.0 {
+            item.set_checked(!hidden.iter().any(|h| h == id))?;
+        }
+        Ok(())
+    }
+}
 const MENU_UPDATE: &str = "check-update";
 const MENU_QUIT: &str = "quit";
 
@@ -70,6 +108,17 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let background = Submenu::with_items(app, "Fondo", true, &[&solid, &translucent, &cover])?;
 
+    // Submenú "Mostrar en la isla abierta": una casilla por sección, todas marcadas al principio.
+    // React avisa al arrancar cuáles había ocultado el usuario (set_hidden_sections).
+    let mut section_items = Vec::new();
+    for (id, label) in SECTIONS {
+        let item = CheckMenuItem::with_id(app, format!("{SECTION_PREFIX}{id}"), label, true, true, None::<&str>)?;
+        section_items.push((id, item));
+    }
+    let section_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> =
+        section_items.iter().map(|(_, item)| item as &dyn tauri::menu::IsMenuItem<Wry>).collect();
+    let sections = Submenu::with_items(app, "Mostrar en la isla abierta", true, &section_refs)?;
+
     // Casilla "Iniciar con Windows": marcada si ya está registrada para arrancar sola
     let autostart_enabled = app.autolaunch().is_enabled().unwrap_or(false);
     let autostart = CheckMenuItem::with_id(
@@ -91,6 +140,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             &toggle,
             &reset_item,
             &background,
+            &sections,
             &autostart,
             &separator,
             &update,
@@ -101,6 +151,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
 
     // Tauri guarda las casillas para usarlas en set_background (commands.rs)
     app.manage(BackgroundMenu { solid, translucent, cover });
+    app.manage(SectionsMenu(section_items));
 
     let mut builder = TrayIconBuilder::with_id("main")
         .tooltip("Pulse Monitor")
@@ -114,6 +165,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             MENU_AUTOSTART => toggle_autostart(app, &autostart),
             MENU_UPDATE => crate::updater::check_for_updates(app.clone()),
             MENU_QUIT => app.exit(0),
+            id if id.starts_with(SECTION_PREFIX) => toggle_section(app, &id[SECTION_PREFIX.len()..]),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -148,6 +200,19 @@ fn change_background(app: &AppHandle, mode: &str) {
     }
 }
 
+/// Se marcó o desmarcó una sección: avisarle a React para que la muestre u oculte.
+/// Windows ya invirtió la casilla al hacer clic, así que leemos cómo quedó.
+fn toggle_section(app: &AppHandle, id: &str) {
+    let menu = app.state::<SectionsMenu>();
+    let Some((id, item)) = menu.0.iter().find(|(section, _)| *section == id) else { return };
+    let visible = item.is_checked().unwrap_or(true);
+
+    let payload = SectionToggled { id: (*id).to_string(), visible };
+    if let Err(e) = app.emit(SECTION_EVENT, payload) {
+        eprintln!("no se pudo avisar el cambio de sección: {e}");
+    }
+}
+
 /// Activa o desactiva "Iniciar con Windows" y deja la casilla igual que el registro.
 fn toggle_autostart(app: &AppHandle, item: &CheckMenuItem<Wry>) {
     let autolaunch = app.autolaunch();
@@ -170,30 +235,31 @@ fn toggle_autostart(app: &AppHandle, item: &CheckMenuItem<Wry>) {
 pub fn show_island(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
 
+    crate::tray_stats::set_island_hidden(false);
     if let Err(e) = window.show().and_then(|_| window.set_focus()) {
         eprintln!("no se pudo mostrar la isla: {e}");
     }
 }
 
-/// Devuelve la isla a su lugar original (arriba al centro del monitor principal).
+/// Devuelve la isla arriba al centro del monitor donde está ahora (no salta al principal).
 /// Útil si la moviste y la perdiste de vista.
 fn reset_position(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
 
-    if let Err(e) = crate::island::place_top_center(&window).and_then(|_| window.show()) {
+    crate::tray_stats::set_island_hidden(false);
+    if let Err(e) = crate::island::place_top_center_current_monitor(&window).and_then(|_| window.show()) {
         eprintln!("no se pudo mover la isla: {e}");
     }
 }
 
 /// Si la isla está visible la oculta, y si está oculta la muestra.
+/// Oculta, CPU/RAM/GPU pasan a la bandeja como íconos con números (ver tray_stats.rs).
 fn toggle_island(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
 
-    let result = if window.is_visible().unwrap_or(false) {
-        window.hide()
-    } else {
-        window.show()
-    };
+    let hide = window.is_visible().unwrap_or(false);
+    crate::tray_stats::set_island_hidden(hide);
+    let result = if hide { window.hide() } else { window.show() };
 
     if let Err(e) = result {
         eprintln!("no se pudo mostrar/ocultar la isla: {e}");

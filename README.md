@@ -45,7 +45,9 @@ CPU, RAM, GPU y disco siempre a la vista en una píldora arriba de la pantalla. 
 - 🎵 **Reproduciendo ahora** (en la isla abierta): la canción o el video que suena en Spotify, YouTube, YouTube Music u otra app, con carátula, barra de progreso y botones anterior / pausa / siguiente.
 - 🎨 **Colores de alerta**: verde, amarillo y rojo según qué tan cargado está cada componente.
 - ✋ **Se puede mover**: abierta, agárrala de la parte superior y llévala a cualquier parte, incluso a otro monitor.
-- 🔔 **Ícono en la bandeja del sistema** (junto al reloj): mostrar/ocultar, volver arriba al centro, elegir el fondo (negro o semi-transparente), **iniciar con Windows** o salir.
+- 🔔 **Ícono en la bandeja del sistema** (junto al reloj): mostrar/ocultar, volver arriba al centro (en el monitor donde está la isla), elegir el fondo (negro, semi-transparente o la carátula de lo que suena), **iniciar con Windows** o salir.
+- 🧩 **Personalizable**: en "Mostrar en la isla abierta" eliges qué secciones ver (CPU, memoria, GPU, red, reproductor, uso por hilo, discos y procesos). La isla se ajusta al tamaño de lo que dejas.
+- 📌 **Isla oculta, datos a la vista**: al ocultar la isla, CPU, RAM y GPU aparecen como íconos con su porcentaje en la bandeja.
 - 1️⃣ **Una sola isla**: si abres la app cuando ya está abierta, muestra la que ya tenías en vez de abrir otra.
 - 🔄 **Se actualiza sola**: "Buscar actualizaciones" en el menú de la bandeja descarga e instala la última versión de GitHub, verificando su firma digital.
 - 🪶 **Liviana**: ~60 MB de RAM y un instalador de ~1.5 MB.
@@ -148,6 +150,7 @@ Pulse-monitorET/
     │   ├── media.rs              # Lo que suena ahora y sus botones (API multimedia de Windows)
     │   ├── island.rs             # Posición y click-through de la ventana
     │   ├── tray.rs               # Ícono y menú de la bandeja
+    │   ├── tray_stats.rs         # CPU/RAM/GPU como íconos en la bandeja con la isla oculta
     │   ├── updater.rs            # "Buscar actualizaciones" desde GitHub
     │   └── commands.rs           # Funciones que React puede llamar
     └── tauri.conf.json           # Configuración de la ventana y el instalador

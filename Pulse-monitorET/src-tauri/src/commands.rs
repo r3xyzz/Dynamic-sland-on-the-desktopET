@@ -6,7 +6,7 @@ use crate::island::{HoverZone, SharedZone};
 use crate::media::{MediaCommand, MediaState};
 use crate::models::{GpuInfo, MediaInfo, ProcessInfo, Snapshot, SystemInfo};
 use crate::monitor::Monitor;
-use crate::tray::{BackgroundMenu, BACKGROUND_COVER, BACKGROUND_SOLID, BACKGROUND_TRANSLUCENT};
+use crate::tray::{BackgroundMenu, SectionsMenu, BACKGROUND_COVER, BACKGROUND_SOLID, BACKGROUND_TRANSLUCENT};
 
 /// Estado global de la app: un Monitor protegido por un Mutex.
 pub struct AppState(pub Mutex<Monitor>);
@@ -100,4 +100,11 @@ pub async fn media_control(state: State<'_, MediaState>, action: String) -> Resu
     };
     let sender = state.commands.lock().map_err(|e| e.to_string())?;
     sender.send(command).map_err(|e| e.to_string())
+}
+
+/// React avisa al arrancar qué secciones de la isla abierta había ocultado el usuario,
+/// para desmarcarlas en el menú de la bandeja.
+#[tauri::command]
+pub fn set_hidden_sections(menu: State<'_, SectionsMenu>, hidden: Vec<String>) -> Result<(), String> {
+    menu.sync(&hidden).map_err(|e| e.to_string())
 }
