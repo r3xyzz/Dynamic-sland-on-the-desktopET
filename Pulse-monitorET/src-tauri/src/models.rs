@@ -20,6 +20,10 @@ pub struct DiskInfo {
     pub mount_point: String,
     pub total_space: u64,
     pub available_space: u64,
+    /// Temperatura en °C, si el disco la informa
+    pub temperature: Option<i16>,
+    /// Temperatura a la que el disco empieza a frenarse, si la informa
+    pub temperature_limit: Option<i16>,
 }
 
 /// "Foto" del sistema en un instante: se pide cada segundo.

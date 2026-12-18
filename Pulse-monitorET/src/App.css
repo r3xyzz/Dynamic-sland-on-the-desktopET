@@ -364,6 +364,11 @@ body {
   margin-bottom: 6px;
 }
 
+.disk-temp {
+  margin-left: 8px;
+  font-size: 11px;
+}
+
 .disk-header .muted {
   margin: 0;
 }

@@ -1,6 +1,7 @@
 import type { GpuInfo, Snapshot } from "../../types";
 import { MiniRing } from "../MiniRing";
 import {
+  diskTemperatureLevel,
   diskUsedPercent,
   driveLabel,
   systemDisk,
@@ -33,7 +34,15 @@ export function IslandCompact({ snapshot, gpu }: IslandCompactProps) {
           extraLevel={temperatureLevel(gpu.temperature, gpu.temperatureLimit)}
         />
       )}
-      {disk && <Metric label={driveLabel(disk)} percent={diskUsedPercent(disk)} color="var(--accent-3)" />}
+      {disk && (
+        <Metric
+          label={driveLabel(disk)}
+          percent={diskUsedPercent(disk)}
+          color="var(--accent-3)"
+          extra={disk.temperature !== null ? `${disk.temperature}°` : undefined}
+          extraLevel={diskTemperatureLevel(disk)}
+        />
+      )}
     </div>
   );
 }
@@ -42,7 +51,7 @@ interface MetricProps {
   label: string;
   percent: number;
   color: string;
-  /** Dato extra al final, ej: la temperatura de la GPU */
+  /** Dato extra al final, ej: la temperatura de la GPU o del disco */
   extra?: string;
   extraLevel?: Level;
 }

@@ -2,15 +2,18 @@
 //!
 //! - Clic izquierdo: muestra u oculta la isla.
 //! - Clic derecho: menú con "Mostrar / ocultar isla", "Volver arriba al centro",
-//!   el submenú "Fondo" (negro o semi-transparente), "Buscar actualizaciones" y "Salir".
+//!   el submenú "Fondo" (negro o semi-transparente), "Iniciar con Windows",
+//!   "Buscar actualizaciones" y "Salir".
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Wry};
+use tauri_plugin_autostart::ManagerExt;
 
 /// IDs para saber qué opción del menú se eligió.
 const MENU_TOGGLE: &str = "toggle";
 const MENU_RESET_POSITION: &str = "reset-position";
+const MENU_AUTOSTART: &str = "autostart";
 const MENU_UPDATE: &str = "check-update";
 const MENU_QUIT: &str = "quit";
 
@@ -55,13 +58,33 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let background = Submenu::with_items(app, "Fondo", true, &[&solid, &translucent])?;
 
+    // Casilla "Iniciar con Windows": marcada si ya está registrada para arrancar sola
+    let autostart_enabled = app.autolaunch().is_enabled().unwrap_or(false);
+    let autostart = CheckMenuItem::with_id(
+        app,
+        MENU_AUTOSTART,
+        "Iniciar con Windows",
+        true,
+        autostart_enabled,
+        None::<&str>,
+    )?;
+
     let separator = PredefinedMenuItem::separator(app)?;
     let update = MenuItem::with_id(app, MENU_UPDATE, "Buscar actualizaciones", true, None::<&str>)?;
     let separator_2 = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, MENU_QUIT, "Salir", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
-        &[&toggle, &reset_item, &background, &separator, &update, &separator_2, &quit],
+        &[
+            &toggle,
+            &reset_item,
+            &background,
+            &autostart,
+            &separator,
+            &update,
+            &separator_2,
+            &quit,
+        ],
     )?;
 
     // Tauri guarda las casillas para usarlas en set_background (commands.rs)
@@ -72,10 +95,11 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         .menu(&menu)
         // El menú solo aparece con clic derecho; el izquierdo lo usamos para mostrar/ocultar
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id.as_ref() {
+        .on_menu_event(move |app, event| match event.id.as_ref() {
             MENU_TOGGLE => toggle_island(app),
             MENU_RESET_POSITION => reset_position(app),
             mode @ (BACKGROUND_SOLID | BACKGROUND_TRANSLUCENT) => change_background(app, mode),
+            MENU_AUTOSTART => toggle_autostart(app, &autostart),
             MENU_UPDATE => crate::updater::check_for_updates(app.clone()),
             MENU_QUIT => app.exit(0),
             _ => {}
@@ -109,6 +133,33 @@ fn change_background(app: &AppHandle, mode: &str) {
     }
     if let Err(e) = app.emit(BACKGROUND_EVENT, mode) {
         eprintln!("no se pudo avisar el cambio de fondo: {e}");
+    }
+}
+
+/// Activa o desactiva "Iniciar con Windows" y deja la casilla igual que el registro.
+fn toggle_autostart(app: &AppHandle, item: &CheckMenuItem<Wry>) {
+    let autolaunch = app.autolaunch();
+    let enabled = autolaunch.is_enabled().unwrap_or(false);
+
+    let result = if enabled { autolaunch.disable() } else { autolaunch.enable() };
+    if let Err(e) = result {
+        eprintln!("no se pudo cambiar el inicio con Windows: {e}");
+    }
+
+    // Windows ya invirtió la casilla al hacer clic; la ajustamos a lo que de verdad quedó
+    let now_enabled = autolaunch.is_enabled().unwrap_or(false);
+    if let Err(e) = item.set_checked(now_enabled) {
+        eprintln!("no se pudo marcar la casilla de inicio con Windows: {e}");
+    }
+}
+
+/// Muestra la isla y la pone al frente. Se usa cuando alguien abre la app
+/// otra vez mientras ya estaba abierta (ver lib.rs).
+pub fn show_island(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else { return };
+
+    if let Err(e) = window.show().and_then(|_| window.set_focus()) {
+        eprintln!("no se pudo mostrar la isla: {e}");
     }
 }
 

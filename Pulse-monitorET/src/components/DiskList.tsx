@@ -1,5 +1,6 @@
 import type { DiskInfo } from "../types";
 import { formatBytes } from "../utils/format";
+import { diskTemperatureLevel } from "../utils/levels";
 
 interface DiskListProps {
   disks: DiskInfo[];
@@ -19,7 +20,17 @@ export function DiskList({ disks }: DiskListProps) {
         return (
           <div key={disk.mountPoint} className="disk">
             <div className="disk-header">
-              <span>{label} ({drive})</span>
+              <span>
+                {label} ({drive})
+                {disk.temperature !== null && (
+                  <span
+                    className={`badge disk-temp ${diskTemperatureLevel(disk)}`}
+                    title={disk.temperatureLimit ? `Límite: ${disk.temperatureLimit} °C` : undefined}
+                  >
+                    {disk.temperature} °C
+                  </span>
+                )}
+              </span>
               <span>
                 <span className="muted">
                   {formatBytes(used)} / {formatBytes(disk.totalSpace)}

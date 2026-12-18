@@ -16,6 +16,9 @@ export interface DiskInfo {
   mountPoint: string;
   totalSpace: number;
   availableSpace: number;
+  /** °C, o null si el disco no la informa (algunos USB, discos virtuales) */
+  temperature: number | null;
+  temperatureLimit: number | null;
 }
 
 export interface Snapshot {
