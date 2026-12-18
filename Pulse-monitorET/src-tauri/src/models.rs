@@ -66,3 +66,24 @@ pub struct GpuInfo {
     pub memory_used: u64,
     pub memory_total: u64,
 }
+
+/// Lo que suena ahora (Spotify, YouTube en el navegador, etc.). Ver media.rs.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaInfo {
+    /// App que reproduce, ej: "Spotify", "Brave"
+    pub app: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub is_playing: bool,
+    /// Posición y duración en milisegundos, si la app las informa
+    pub position_ms: Option<u64>,
+    pub duration_ms: Option<u64>,
+    /// Qué botones acepta la app
+    pub can_play_pause: bool,
+    pub can_next: bool,
+    pub can_previous: bool,
+    /// Cambia cuando cambia la carátula (0 = sin carátula): React la pide con get_media_cover
+    pub cover_id: u32,
+}

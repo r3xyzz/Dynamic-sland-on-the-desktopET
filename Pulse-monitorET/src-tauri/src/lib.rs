@@ -2,6 +2,7 @@ mod commands;
 mod disk_temp;
 mod gpu;
 mod island;
+mod media;
 mod models;
 mod monitor;
 mod tray;
@@ -55,6 +56,8 @@ pub fn run() {
         .manage(AppState(Mutex::new(Monitor::new(disk_temps))))
         .manage(GpuState(gpus))
         .manage(IslandState(hover_zone.clone()))
+        // Lo que suena ahora (Spotify, YouTube...): ver media.rs
+        .manage(media::spawn_media_thread())
         // setup corre una vez, cuando la ventana ya existe
         .setup(move |app| {
             let window = app
@@ -79,6 +82,9 @@ pub fn run() {
             commands::start_drag,
             commands::exit_app,
             commands::set_background,
+            commands::get_media,
+            commands::get_media_cover,
+            commands::media_control,
         ])
         .run(tauri::generate_context!())
         .expect("error al iniciar Pulse Monitor");

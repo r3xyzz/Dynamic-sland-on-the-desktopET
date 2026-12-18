@@ -3,7 +3,8 @@ use tauri::{AppHandle, State, WebviewWindow};
 
 use crate::gpu::SharedGpus;
 use crate::island::{HoverZone, SharedZone};
-use crate::models::{GpuInfo, ProcessInfo, Snapshot, SystemInfo};
+use crate::media::{MediaCommand, MediaState};
+use crate::models::{GpuInfo, MediaInfo, ProcessInfo, Snapshot, SystemInfo};
 use crate::monitor::Monitor;
 use crate::tray::{BackgroundMenu, BACKGROUND_SOLID, BACKGROUND_TRANSLUCENT};
 
@@ -71,4 +72,32 @@ pub fn set_background(menu: State<'_, BackgroundMenu>, mode: String) -> Result<(
         return Err(format!("fondo desconocido: {mode}"));
     }
     menu.select(&mode).map_err(|e| e.to_string())
+}
+
+/// Lo que suena ahora, o `null` si no suena nada.
+#[tauri::command]
+pub async fn get_media(state: State<'_, MediaState>) -> Result<Option<MediaInfo>, String> {
+    let data = state.data.lock().map_err(|e| e.to_string())?;
+    Ok(data.now_playing.as_ref().map(|np| np.to_info()))
+}
+
+/// La carátula como `data:image/...;base64,...`. Va aparte porque pesa:
+/// React la pide solo cuando cambia `coverId`.
+#[tauri::command]
+pub async fn get_media_cover(state: State<'_, MediaState>) -> Result<Option<String>, String> {
+    let data = state.data.lock().map_err(|e| e.to_string())?;
+    Ok(data.cover.clone())
+}
+
+/// Botones del reproductor: "play-pause", "next" o "previous".
+#[tauri::command]
+pub async fn media_control(state: State<'_, MediaState>, action: String) -> Result<(), String> {
+    let command = match action.as_str() {
+        "play-pause" => MediaCommand::PlayPause,
+        "next" => MediaCommand::Next,
+        "previous" => MediaCommand::Previous,
+        other => return Err(format!("acción desconocida: {other}")),
+    };
+    let sender = state.commands.lock().map_err(|e| e.to_string())?;
+    sender.send(command).map_err(|e| e.to_string())
 }

@@ -40,6 +40,25 @@ export interface ProcessInfo {
   memory: number;
 }
 
+/** Lo que suena ahora (Spotify, YouTube en el navegador...). Espejo de MediaInfo en models.rs. */
+export interface MediaInfo {
+  app: string;
+  title: string;
+  artist: string;
+  album: string;
+  isPlaying: boolean;
+  /** null si la app no informa la posición o la duración (ej: transmisiones en vivo) */
+  positionMs: number | null;
+  durationMs: number | null;
+  canPlayPause: boolean;
+  canNext: boolean;
+  canPrevious: boolean;
+  /** Cambia cuando cambia la carátula; 0 = sin carátula */
+  coverId: number;
+}
+
+export type MediaAction = "play-pause" | "next" | "previous";
+
 export interface GpuInfo {
   name: string;
   usage: number;

@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { useNowPlaying } from "../../hooks/useNowPlaying";
 import { useSystemMonitor } from "../../hooks/useSystemMonitor";
 import { IslandCompact } from "./IslandCompact";
 import { IslandExpanded } from "./IslandExpanded";
 
 /**
  * Tamaños de la isla en píxeles CSS.
- * La ventana (tauri.conf.json, 880×640) es un poco más grande para que quepa la sombra.
+ * La ventana (tauri.conf.json, 880×744) es un poco más grande para que quepa la sombra.
  */
 const COMPACT = { width: 440, height: 38 };
-const EXPANDED = { width: 840, height: 600 };
+const EXPANDED = { width: 840, height: 704 };
 const TOP_OFFSET = 8;
 
 /** Pequeñas esperas para que no se abra o cierre por pasar el mouse rápido. */
@@ -42,6 +43,8 @@ export function Island() {
   const { info, snapshot, gpus, processes, history, error } = useSystemMonitor({
     withProcesses: expanded,
   });
+  // La música solo se muestra con la isla abierta
+  const { media, cover, control } = useNowPlaying(expanded);
 
   const size = expanded ? EXPANDED : COMPACT;
 
@@ -114,6 +117,9 @@ export function Island() {
           gpus={gpus}
           processes={processes}
           history={history}
+          media={media}
+          cover={cover}
+          onMediaControl={control}
           onDragStart={handleDragStart}
         />
       );

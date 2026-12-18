@@ -1,10 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { History } from "../../hooks/useSystemMonitor";
-import type { GpuInfo, ProcessInfo, Snapshot, SystemInfo } from "../../types";
+import type { GpuInfo, MediaAction, MediaInfo, ProcessInfo, Snapshot, SystemInfo } from "../../types";
 import { formatBytes, formatPercent, formatUptime } from "../../utils/format";
 import { temperatureLevel } from "../../utils/levels";
 import { CoreGrid } from "../CoreGrid";
 import { DiskList } from "../DiskList";
+import { NowPlaying } from "../NowPlaying";
 import { ProcessTable } from "../ProcessTable";
 import { Sparkline } from "../Sparkline";
 import { StatCard } from "../StatCard";
@@ -15,12 +16,26 @@ interface IslandExpandedProps {
   gpus: GpuInfo[];
   processes: ProcessInfo[];
   history: History;
+  /** Lo que suena ahora, su carátula y los botones del reproductor */
+  media: MediaInfo | null;
+  cover: string | null;
+  onMediaControl: (action: MediaAction) => void;
   /** Se llama al presionar la parte superior: desde ahí se arrastra la isla */
   onDragStart: (event: React.MouseEvent) => void;
 }
 
 /** La isla abierta: toda la información del sistema. */
-export function IslandExpanded({ info, snapshot, gpus, processes, history, onDragStart }: IslandExpandedProps) {
+export function IslandExpanded({
+  info,
+  snapshot,
+  gpus,
+  processes,
+  history,
+  media,
+  cover,
+  onMediaControl,
+  onDragStart,
+}: IslandExpandedProps) {
   const memoryPercent = (snapshot.memoryUsed / Math.max(snapshot.memoryTotal, 1)) * 100;
   const gpu = gpus[0];
 
@@ -85,6 +100,8 @@ export function IslandExpanded({ info, snapshot, gpus, processes, history, onDra
           <Sparkline data={history.netRx} color="var(--accent-3)" />
         </StatCard>
       </div>
+
+      <NowPlaying media={media} cover={cover} onControl={onMediaControl} />
 
       <div className="grid grid-2">
         <section className="card">
