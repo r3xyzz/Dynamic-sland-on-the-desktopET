@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { useHiddenSections } from "../../hooks/useHiddenSections";
 import { useNowPlaying } from "../../hooks/useNowPlaying";
+import { useOnScreen } from "../../hooks/useOnScreen";
 import { useSystemMonitor } from "../../hooks/useSystemMonitor";
+import { useTraySetting } from "../../hooks/useTraySetting";
 import { IslandCompact } from "./IslandCompact";
 import { IslandExpanded } from "./IslandExpanded";
 import { IslandMusic } from "./IslandMusic";
@@ -27,30 +28,39 @@ const CLOSE_DELAY_MS = 300;
 /** Tiempo mínimo de arrastre antes de volver a escuchar el mouse normalmente. */
 const DRAG_GRACE_MS = 400;
 
-/**
- * Fondo de la isla abierta, elegido en el menú de la bandeja (src-tauri/src/tray.rs).
- * Se guarda en localStorage para recordarlo la próxima vez que se abra la app.
- */
-type Background = "solid" | "translucent" | "cover";
-const BACKGROUND_KEY = "pulse-monitor.background";
+// Opciones que se eligen en el menú de la bandeja (src-tauri/src/tray.rs usa los mismos textos)
 
-function loadBackground(): Background {
-  const saved = localStorage.getItem(BACKGROUND_KEY);
-  return saved === "solid" || saved === "cover" ? saved : "translucent";
-}
+/** "Fondo": el de la isla abierta. */
+const BACKGROUND = {
+  key: "pulse-monitor.background",
+  options: ["translucent", "solid", "cover"],
+  command: "set_background",
+  event: "background-changed",
+} as const;
 
-/** Qué muestra la isla cerrada. Se elige en la bandeja (submenú "Modo") y se recuerda igual que el fondo. */
-type Mode = "specs" | "music";
-const MODE_KEY = "pulse-monitor.mode";
+/** "Modo": qué muestra la isla cerrada. */
+const MODE = {
+  key: "pulse-monitor.mode",
+  options: ["specs", "music"],
+  command: "set_mode",
+  event: "mode-changed",
+} as const;
 
-function loadMode(): Mode {
-  return localStorage.getItem(MODE_KEY) === "music" ? "music" : "specs";
-}
+/** "Modo isla": superpuesta a las demás ventanas o pegada al escritorio. Lo aplica Rust. */
+const LAYER = {
+  key: "pulse-monitor.layer",
+  options: ["overlay", "desktop"],
+  command: "set_layer",
+  event: "layer-changed",
+} as const;
 
 export function Island() {
   const [expanded, setExpanded] = useState(false);
-  const [background, setBackground] = useState<Background>(loadBackground);
-  const [mode, setMode] = useState<Mode>(loadMode);
+  const background = useTraySetting(BACKGROUND);
+  const mode = useTraySetting(MODE);
+  useTraySetting(LAYER);
+  // Oculta o tapada por otra ventana: dejamos de pedir datos
+  const onScreen = useOnScreen();
   const timer = useRef<number | undefined>(undefined);
   // Momento en que empezó el arrastre (null = no se está arrastrando)
   const dragStartedAt = useRef<number | null>(null);
@@ -59,11 +69,12 @@ export function Island() {
 
   // Los procesos solo se leen con la isla abierta y si se muestran (ahorra CPU)
   const { info, snapshot, gpus, processes, history, error } = useSystemMonitor({
-    withProcesses: expanded && shows("processes"),
+    enabled: onScreen,
+    withProcesses: onScreen && expanded && shows("processes"),
   });
   // La música solo si se usa: en la isla cerrada (modo Música), en la tarjeta o de fondo
   const { media, cover, control } = useNowPlaying(
-    expanded ? shows("player") || background === "cover" : mode === "music",
+    onScreen && (expanded ? shows("player") || background === "cover" : mode === "music"),
   );
 
   // Alto real de la isla abierta, medido cada vez que cambia su contenido
@@ -101,32 +112,6 @@ export function Island() {
     };
     invoke("set_hover_zone", { zone }).catch(console.error);
   }, [size]);
-
-  // Modo y fondo: al arrancar le decimos a Rust cuál marcar en el menú,
-  // y después escuchamos cuando el usuario elige otro.
-  useEffect(() => {
-    invoke("set_mode", { mode: loadMode() }).catch(console.error);
-
-    const unlisten = listen<Mode>("mode-changed", (event) => {
-      localStorage.setItem(MODE_KEY, event.payload);
-      setMode(event.payload);
-    });
-    return () => {
-      unlisten.then((stop) => stop());
-    };
-  }, []);
-
-  useEffect(() => {
-    invoke("set_background", { mode: loadBackground() }).catch(console.error);
-
-    const unlisten = listen<Background>("background-changed", (event) => {
-      localStorage.setItem(BACKGROUND_KEY, event.payload);
-      setBackground(event.payload);
-    });
-    return () => {
-      unlisten.then((stop) => stop());
-    };
-  }, []);
 
   // Limpiar el temporizador si el componente se desmonta
   useEffect(() => () => window.clearTimeout(timer.current), []);

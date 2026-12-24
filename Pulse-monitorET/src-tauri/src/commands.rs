@@ -7,8 +7,8 @@ use crate::media::{MediaCommand, MediaState};
 use crate::models::{GpuInfo, MediaInfo, ProcessInfo, Snapshot, SystemInfo};
 use crate::monitor::Monitor;
 use crate::tray::{
-    BackgroundMenu, ModeMenu, SectionsMenu, BACKGROUND_COVER, BACKGROUND_SOLID, BACKGROUND_TRANSLUCENT, MODE_MUSIC,
-    MODE_SPECS,
+    BackgroundMenu, LayerMenu, ModeMenu, SectionsMenu, BACKGROUND_COVER, BACKGROUND_SOLID, BACKGROUND_TRANSLUCENT,
+    LAYER_DESKTOP, LAYER_OVERLAY, MODE_MUSIC, MODE_SPECS,
 };
 
 /// Estado global de la app: un Monitor protegido por un Mutex.
@@ -84,6 +84,22 @@ pub fn set_mode(menu: State<'_, ModeMenu>, mode: String) -> Result<(), String> {
         return Err(format!("modo desconocido: {mode}"));
     }
     menu.select(&mode).map_err(|e| e.to_string())
+}
+
+/// React avisa al arrancar qué "Modo isla" había guardado: lo marcamos en el menú y lo aplicamos.
+#[tauri::command]
+pub fn set_layer(window: WebviewWindow, menu: State<'_, LayerMenu>, mode: String) -> Result<(), String> {
+    if ![LAYER_OVERLAY, LAYER_DESKTOP].contains(&mode.as_str()) {
+        return Err(format!("modo isla desconocido: {mode}"));
+    }
+    menu.select(&mode).map_err(|e| e.to_string())?;
+    crate::island::set_on_desktop(&window, mode == LAYER_DESKTOP).map_err(|e| e.to_string())
+}
+
+/// ¿Se ve la isla, o está oculta o tapada? (ver island.rs)
+#[tauri::command]
+pub fn is_on_screen() -> bool {
+    crate::island::is_on_screen()
 }
 
 /// React enciende el espectro mientras lo muestra (ver spectrum.rs).

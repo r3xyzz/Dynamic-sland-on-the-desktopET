@@ -3,6 +3,7 @@
 //! - Clic izquierdo: muestra u oculta la isla.
 //! - Clic derecho: menú con "Mostrar / ocultar isla", "Volver arriba al centro",
 //!   el submenú "Modo" (qué muestra la isla cerrada: especificaciones del PC o música),
+//!   el submenú "Modo isla" (superpuesta a las demás ventanas o pegada al escritorio),
 //!   "Mostrar en la isla abierta" (qué secciones se ven),
 //!   el submenú "Fondo" (negro, semi-transparente o la carátula de lo que suena), "Iniciar con Windows",
 //!   "Buscar actualizaciones" y "Salir".
@@ -105,6 +106,29 @@ impl ModeMenu {
     }
 }
 
+/// Dónde vive la isla: encima de todas las ventanas o pegada al escritorio (ver desktop.rs).
+/// Los mismos textos usa React (Island.tsx).
+pub const LAYER_OVERLAY: &str = "overlay";
+pub const LAYER_DESKTOP: &str = "desktop";
+
+/// Evento que le avisa a React que se eligió otro "Modo isla", para que lo recuerde.
+const LAYER_EVENT: &str = "layer-changed";
+
+/// Las dos opciones del submenú "Modo isla".
+pub struct LayerMenu {
+    overlay: CheckMenuItem<Wry>,
+    desktop: CheckMenuItem<Wry>,
+}
+
+impl LayerMenu {
+    /// Deja marcada solo la opción `layer`.
+    pub fn select(&self, layer: &str) -> tauri::Result<()> {
+        self.overlay.set_checked(layer == LAYER_OVERLAY)?;
+        self.desktop.set_checked(layer == LAYER_DESKTOP)?;
+        Ok(())
+    }
+}
+
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(app, MENU_TOGGLE, "Mostrar / ocultar isla", true, None::<&str>)?;
     let reset_item =
@@ -115,6 +139,11 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         CheckMenuItem::with_id(app, MODE_SPECS, "Especificaciones del PC", true, true, None::<&str>)?;
     let music = CheckMenuItem::with_id(app, MODE_MUSIC, "Música", true, false, None::<&str>)?;
     let mode = Submenu::with_items(app, "Modo", true, &[&specs, &music])?;
+
+    // Submenú "Modo isla": encima de todo o pegada al escritorio
+    let overlay = CheckMenuItem::with_id(app, LAYER_OVERLAY, "Superpuesta", true, true, None::<&str>)?;
+    let desktop = CheckMenuItem::with_id(app, LAYER_DESKTOP, "Escritorio", true, false, None::<&str>)?;
+    let layer = Submenu::with_items(app, "Modo isla", true, &[&overlay, &desktop])?;
 
     // Submenú "Fondo": casillas en vez de botones normales, para que se vea cuál está activo.
     // Empieza en semi-transparente; React avisa al arrancar cuál había elegido el usuario.
@@ -169,6 +198,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             &toggle,
             &reset_item,
             &mode,
+            &layer,
             &background,
             &sections,
             &autostart,
@@ -179,8 +209,9 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
 
-    // Tauri guarda las casillas para usarlas en set_mode y set_background (commands.rs)
+    // Tauri guarda las casillas para usarlas en set_mode, set_layer y set_background (commands.rs)
     app.manage(ModeMenu { specs, music });
+    app.manage(LayerMenu { overlay, desktop });
     app.manage(BackgroundMenu { solid, translucent, cover });
     app.manage(SectionsMenu(section_items));
 
@@ -194,6 +225,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             MENU_RESET_POSITION => reset_position(app),
             mode @ (BACKGROUND_SOLID | BACKGROUND_TRANSLUCENT | BACKGROUND_COVER) => change_background(app, mode),
             mode @ (MODE_SPECS | MODE_MUSIC) => change_mode(app, mode),
+            layer @ (LAYER_OVERLAY | LAYER_DESKTOP) => change_layer(app, layer),
             MENU_AUTOSTART => toggle_autostart(app, &autostart),
             MENU_UPDATE => crate::updater::check_for_updates(app.clone()),
             MENU_QUIT => app.exit(0),
@@ -242,6 +274,21 @@ fn change_mode(app: &AppHandle, mode: &str) {
     }
 }
 
+/// Se eligió un "Modo isla" en el menú: marcar la casilla, aplicarlo y avisarle a React.
+fn change_layer(app: &AppHandle, layer: &str) {
+    if let Err(e) = app.state::<LayerMenu>().select(layer) {
+        eprintln!("no se pudo marcar el modo isla en el menú: {e}");
+    }
+    if let Some(window) = app.get_webview_window("main")
+        && let Err(e) = crate::island::set_on_desktop(&window, layer == LAYER_DESKTOP)
+    {
+        eprintln!("no se pudo cambiar el modo isla: {e}");
+    }
+    if let Err(e) = app.emit(LAYER_EVENT, layer) {
+        eprintln!("no se pudo avisar el cambio de modo isla: {e}");
+    }
+}
+
 /// Se marcó o desmarcó una sección: avisarle a React para que la muestre u oculte.
 /// Windows ya invirtió la casilla al hacer clic, así que leemos cómo quedó.
 fn toggle_section(app: &AppHandle, id: &str) {
@@ -278,7 +325,11 @@ pub fn show_island(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
 
     crate::tray_stats::set_island_hidden(false);
-    if let Err(e) = window.show().and_then(|_| window.set_focus()) {
+    let result = window.show().and_then(|_| {
+        // Pegada al escritorio no pasa adelante: no quitarle el foco a la app que se está usando
+        if crate::island::is_on_desktop() { Ok(()) } else { window.set_focus() }
+    });
+    if let Err(e) = result {
         eprintln!("no se pudo mostrar la isla: {e}");
     }
 }

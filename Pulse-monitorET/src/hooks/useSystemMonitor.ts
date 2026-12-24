@@ -19,11 +19,13 @@ function pushLimited(list: number[], value: number): number[] {
 
 interface MonitorOptions {
   intervalMs?: number;
+  /** false = no pedir datos (la isla no se ve). Los gráficos quedan en pausa. */
+  enabled?: boolean;
   /** Leer procesos es lo más costoso: solo se piden cuando se van a mostrar. */
   withProcesses?: boolean;
 }
 
-export function useSystemMonitor({ intervalMs = 1000, withProcesses = true }: MonitorOptions = {}) {
+export function useSystemMonitor({ intervalMs = 1000, enabled = true, withProcesses = true }: MonitorOptions = {}) {
   const [info, setInfo] = useState<SystemInfo | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [gpus, setGpus] = useState<GpuInfo[]>([]);
@@ -40,6 +42,7 @@ export function useSystemMonitor({ intervalMs = 1000, withProcesses = true }: Mo
 
   // 2) Datos en vivo: se piden cada `intervalMs`
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
 
     async function tick() {
@@ -72,7 +75,7 @@ export function useSystemMonitor({ intervalMs = 1000, withProcesses = true }: Mo
       cancelled = true;
       clearInterval(id);
     };
-  }, [intervalMs]);
+  }, [enabled, intervalMs]);
 
   // 3) Procesos: solo mientras `withProcesses` sea true (isla abierta)
   useEffect(() => {

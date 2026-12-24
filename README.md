@@ -44,6 +44,7 @@ CPU, RAM, GPU y disco siempre a la vista en una píldora arriba de la pantalla. 
   - **Procesos** que más CPU consumen.
 - 🎵 **Reproduciendo ahora** (en la isla abierta): la canción o el video que suena en Spotify, YouTube, YouTube Music u otra app, con carátula, barra de progreso y botones anterior / pausa / siguiente.
 - 🎧 **Modo Música**: en el menú de la bandeja, "Modo" cambia lo que muestra la isla cerrada: las especificaciones del PC o la carátula de lo que suena con un espectro que se mueve con el sonido real.
+- 🪟 **Modo isla**: "Superpuesta" (siempre encima de las demás ventanas) o "Escritorio" (pegada al fondo: solo se ve en el escritorio, también con Win+D, y no estorba a otras apps).
 - 🎨 **Colores de alerta**: verde, amarillo y rojo según qué tan cargado está cada componente.
 - ✋ **Se puede mover**: abierta, agárrala de la parte superior y llévala a cualquier parte, incluso a otro monitor.
 - 🔔 **Ícono en la bandeja del sistema** (junto al reloj): mostrar/ocultar, volver arriba al centro (en el monitor donde está la isla), elegir el fondo (negro, semi-transparente o la carátula de lo que suena), **iniciar con Windows** o salir.
@@ -51,7 +52,7 @@ CPU, RAM, GPU y disco siempre a la vista en una píldora arriba de la pantalla. 
 - 📌 **Isla oculta, datos a la vista**: al ocultar la isla, CPU, RAM y GPU aparecen como íconos con su porcentaje en la bandeja.
 - 1️⃣ **Una sola isla**: si abres la app cuando ya está abierta, muestra la que ya tenías en vez de abrir otra.
 - 🔄 **Se actualiza sola**: "Buscar actualizaciones" en el menú de la bandeja descarga e instala la última versión de GitHub, verificando su firma digital.
-- 🪶 **Liviana**: ~60 MB de RAM y un instalador de ~1.5 MB.
+- 🪶 **Liviana**: menos del 0,5 % de la CPU mostrando las especificaciones y cerca del 1 % con el espectro de música (medido en un PC de 16 hilos). Cuando no se ve, descansa. Usa unos 200 MB de RAM contando el WebView de Windows, y el instalador pesa ~2.6 MB.
 
 ## Descargar e instalar
 
@@ -100,6 +101,8 @@ Algunos detalles técnicos:
 - **Click-through**: la ventana es transparente y más grande que la isla. Un hilo de Rust revisa dónde está el mouse y activa `set_ignore_cursor_events` cuando está fuera de la isla.
 - **Hilos en segundo plano**: la GPU y la temperatura de los discos se leen en sus propios hilos y el resultado se comparte con `Arc<Mutex<...>>`, así la interfaz nunca espera al driver.
 - **Espectro de audio**: un hilo de Rust escucha lo que sale por los parlantes (WASAPI *loopback*, sin micrófono), calcula las frecuencias con una FFT y manda el nivel de cada barra a React unas 30 veces por segundo. Solo trabaja mientras se ve; el audio no se guarda ni se envía a ningún lado.
+- **Modo Escritorio**: un hilo mantiene la ventana justo encima de la del escritorio en el orden de Windows. Si otra ventana tapa la isla, React y los hilos que leen el hardware se pausan hasta que se vuelva a ver.
+- **Animaciones baratas**: lo que cambia cada segundo se mueve en 6 pasos (`steps(6)`) en vez de redibujarse a los Hz de la pantalla.
 - **Gráficos sin librerías**: los sparklines y los anillos son SVG dibujados a mano.
 - **CI/CD**: con cada etiqueta `v*`, GitHub Actions compila la app en Windows, firma el instalador y publica el Release automáticamente.
 - **Actualizaciones**: la app lee `latest.json` del último Release, descarga el instalador nuevo y comprueba su firma con la clave pública antes de instalarlo (`tauri-plugin-updater`).

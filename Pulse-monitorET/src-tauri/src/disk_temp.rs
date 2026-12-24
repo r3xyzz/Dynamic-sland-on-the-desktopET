@@ -37,6 +37,12 @@ pub fn spawn_disk_temp_thread(shared: SharedDiskTemps) {
         let mut disks = Disks::new();
 
         loop {
+            // Si la isla no se ve, no hace falta molestar a los discos
+            if !crate::island::is_on_screen() {
+                thread::sleep(Duration::from_secs(1));
+                continue;
+            }
+
             // Volvemos a listar las unidades para incluir las USB que se conecten después
             disks.refresh(true);
 

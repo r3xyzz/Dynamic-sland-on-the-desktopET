@@ -5,7 +5,7 @@
 //! tiene cada frecuencia (de graves a agudos) y se lo manda a React unas 30 veces
 //! por segundo. El audio no se guarda ni sale del PC: solo se usan esos niveles.
 //!
-//! Solo trabaja mientras React lo pide (modo Música, isla cerrada y algo sonando).
+//! Solo trabaja mientras React lo pide (modo Música, isla cerrada y algo sonando) y la isla se ve.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -159,8 +159,8 @@ mod win {
 
     /// Evento con el nivel de cada barra (lo escucha IslandMusic.tsx).
     const SPECTRUM_EVENT: &str = "spectrum";
-    /// Cada cuánto se manda el espectro (~30 veces por segundo).
-    const FRAME: Duration = Duration::from_millis(33);
+    /// Cada cuánto se manda el espectro: 30 veces por segundo, fijas.
+    const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 30);
     /// Cada cuánto se revisa si hay que empezar, cuando está apagado.
     const IDLE: Duration = Duration::from_millis(150);
     /// Cada cuánto se revisa si cambiaron los parlantes (ej: conectaste audífonos).
@@ -177,9 +177,10 @@ mod win {
         let mut analyzer = Analyzer::new();
         let mut device_checked = Instant::now();
         let mut new_samples = Vec::new();
+        let mut next_frame = Instant::now();
 
         loop {
-            if !ENABLED.load(Ordering::SeqCst) || crate::tray_stats::is_island_hidden() {
+            if !ENABLED.load(Ordering::SeqCst) || !crate::island::is_on_screen() {
                 if capture.take().is_some() {
                     analyzer = Analyzer::new(); // la próxima vez se parte de cero
                 }
@@ -205,7 +206,11 @@ mod win {
                 continue;
             };
 
-            thread::sleep(FRAME);
+            // Descontamos lo que tardó el cuadro anterior, para no alejarnos de 30 por segundo
+            let now = Instant::now();
+            thread::sleep(next_frame.saturating_duration_since(now));
+            next_frame = next_frame.max(now) + FRAME;
+
             new_samples.clear();
             if let Err(e) = loopback.read(&mut new_samples) {
                 eprintln!("se cortó el audio del PC: {e}");

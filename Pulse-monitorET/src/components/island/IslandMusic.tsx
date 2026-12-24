@@ -17,7 +17,7 @@ export function IslandMusic({ media, cover }: IslandMusicProps) {
   const spectrum = useRef<HTMLDivElement>(null);
   const playing = media?.isPlaying ?? false;
 
-  // Rust manda el nivel (0 a 100) de cada barra ~30 veces por segundo, solo mientras suena algo.
+  // Rust manda el nivel (0 a 100) de cada barra 30 veces por segundo, solo mientras suena algo.
   // Cambiamos el alto directo en el DOM: pasar por el estado de React sería trabajo de más.
   useEffect(() => {
     if (!playing || !spectrum.current) return;

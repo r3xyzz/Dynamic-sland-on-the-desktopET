@@ -1,4 +1,5 @@
 mod commands;
+mod desktop;
 mod disk_temp;
 mod gpu;
 mod island;
@@ -90,6 +91,8 @@ pub fn run() {
             commands::exit_app,
             commands::set_background,
             commands::set_mode,
+            commands::set_layer,
+            commands::is_on_screen,
             commands::set_spectrum,
             commands::set_hidden_sections,
             commands::get_media,

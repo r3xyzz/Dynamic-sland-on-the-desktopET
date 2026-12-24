@@ -1,8 +1,11 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use sysinfo::{Disks, Networks, ProcessesToUpdate, System};
 
 use crate::disk_temp::SharedDiskTemps;
 use crate::models::{DiskInfo, ProcessInfo, Snapshot, SystemInfo};
+
+/// El espacio en disco cambia lento: con leerlo cada 10 segundos alcanza.
+const DISK_REFRESH: Duration = Duration::from_secs(10);
 
 /// Guarda los lectores de sysinfo para reutilizarlos entre llamadas.
 pub struct Monitor {
@@ -12,6 +15,7 @@ pub struct Monitor {
     /// Temperaturas que actualiza el hilo de disk_temp.rs
     disk_temps: SharedDiskTemps,
     last_net_refresh: Instant,
+    last_disk_refresh: Instant,
 }
 
 impl Monitor {
@@ -22,6 +26,7 @@ impl Monitor {
             disks: Disks::new_with_refreshed_list(),
             disk_temps,
             last_net_refresh: Instant::now(),
+            last_disk_refresh: Instant::now(),
         }
     }
 
@@ -47,7 +52,10 @@ impl Monitor {
         self.sys.refresh_cpu_usage();
         self.sys.refresh_memory();
         self.networks.refresh(true);
-        self.disks.refresh(true);
+        if self.last_disk_refresh.elapsed() >= DISK_REFRESH {
+            self.disks.refresh(true);
+            self.last_disk_refresh = Instant::now();
+        }
 
         // 2. Red: sysinfo da bytes desde el último refresh -> lo pasamos a bytes/segundo
         let elapsed = self.last_net_refresh.elapsed().as_secs_f64().max(0.001);

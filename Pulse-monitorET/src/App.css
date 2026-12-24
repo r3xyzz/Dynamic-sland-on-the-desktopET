@@ -18,6 +18,11 @@
   /* Curva de animación "elástica" parecida a la de iOS */
   --ease-island: cubic-bezier(0.32, 0.72, 0, 1);
 
+  /* Para lo que cambia cada segundo (anillos, barras): se desliza en pocos pasos.
+     Una transición normal se redibuja tantas veces como Hz tenga la pantalla (hasta 165
+     o más por segundo) y gasta muchísima más CPU para verse casi igual. */
+  --ease-data: steps(6);
+
   font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   color: var(--text);
 }
@@ -197,7 +202,7 @@ body {
 
 .mini-ring-fill {
   transition:
-    stroke-dashoffset 0.5s ease,
+    stroke-dashoffset 0.5s var(--ease-data),
     stroke 0.3s ease;
 }
 
@@ -251,7 +256,7 @@ body {
   min-height: 3px; /* en silencio quedan puntitos */
   border-radius: 1px;
   background: var(--text);
-  transition: height 0.06s linear;
+  /* Sin transición: Rust ya manda 30 lecturas por segundo, suavizadas */
 }
 
 /* En pausa o sin música */
@@ -261,7 +266,7 @@ body {
 }
 
 .island-music.paused .im-spectrum span {
-  transition-duration: 0.3s;
+  transition: height 0.3s ease;
 }
 
 /* ---------- Isla abierta ---------- */
@@ -467,7 +472,7 @@ body {
 
 .bar-fill.np-progress {
   background: var(--accent-3);
-  transition: width 1s linear; /* avanza suave entre lectura y lectura */
+  transition: none; /* avanza un par de píxeles por segundo: no hace falta animarla */
 }
 
 .np-controls {
@@ -546,7 +551,7 @@ body {
 .core-fill {
   width: 100%;
   background: var(--accent);
-  transition: height 0.4s ease;
+  transition: height 0.4s var(--ease-data);
 }
 
 /* ---------- Discos ---------- */
@@ -581,7 +586,7 @@ body {
 .bar-fill {
   height: 100%;
   background: var(--accent-3);
-  transition: width 0.4s ease;
+  transition: width 0.4s var(--ease-data);
 }
 
 .bar-fill.warn {

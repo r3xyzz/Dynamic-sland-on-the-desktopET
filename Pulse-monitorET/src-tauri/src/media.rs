@@ -118,6 +118,7 @@ fn run(shared: SharedMedia, commands: Receiver<MediaCommand>) {
                 // Darle un instante a la app para que cambie de estado antes de leerla
                 thread::sleep(Duration::from_millis(250));
             }
+            Err(RecvTimeoutError::Timeout) if !crate::island::is_on_screen() => continue, // nadie lo ve
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return,
         }

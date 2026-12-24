@@ -21,6 +21,12 @@ pub fn spawn_gpu_thread(shared: SharedGpus) {
         let Ok(nvml) = Nvml::init() else { return };
 
         loop {
+            // Con la isla tapada nadie usa estos datos. Oculta sí: van a los íconos de la bandeja.
+            if !crate::island::is_on_screen() && !crate::tray_stats::is_island_hidden() {
+                thread::sleep(REFRESH);
+                continue;
+            }
+
             let count = nvml.device_count().unwrap_or(0);
             let gpus: Vec<GpuInfo> = (0..count)
                 .filter_map(|index| nvml.device_by_index(index).ok())
