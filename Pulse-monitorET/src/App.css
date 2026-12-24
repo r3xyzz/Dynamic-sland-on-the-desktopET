@@ -210,6 +210,60 @@ body {
   stroke: var(--danger);
 }
 
+/* ---------- Isla cerrada en modo Música ---------- */
+.island-music {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px 0 6px;
+}
+
+.im-cover {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--track);
+  transition: opacity 0.3s ease;
+}
+
+.im-cover.placeholder {
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.im-spectrum {
+  display: flex;
+  align-items: center; /* las barras crecen hacia arriba y hacia abajo */
+  gap: 2px;
+  height: 24px;
+  transition: opacity 0.3s ease;
+  /* Se desvanece un poco hacia los costados */
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.4), #000 30%, #000 70%, rgba(0, 0, 0, 0.4));
+}
+
+.im-spectrum span {
+  width: 2px;
+  height: 0; /* el alto lo pone IslandMusic.tsx con cada lectura */
+  min-height: 3px; /* en silencio quedan puntitos */
+  border-radius: 1px;
+  background: var(--text);
+  transition: height 0.06s linear;
+}
+
+/* En pausa o sin música */
+.island-music.paused .im-cover,
+.island-music.paused .im-spectrum {
+  opacity: 0.45;
+}
+
+.island-music.paused .im-spectrum span {
+  transition-duration: 0.3s;
+}
+
 /* ---------- Isla abierta ---------- */
 .island-expanded {
   height: 100%;

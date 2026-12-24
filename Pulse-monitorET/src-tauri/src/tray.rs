@@ -2,6 +2,7 @@
 //!
 //! - Clic izquierdo: muestra u oculta la isla.
 //! - Clic derecho: menú con "Mostrar / ocultar isla", "Volver arriba al centro",
+//!   el submenú "Modo" (qué muestra la isla cerrada: especificaciones del PC o música),
 //!   "Mostrar en la isla abierta" (qué secciones se ven),
 //!   el submenú "Fondo" (negro, semi-transparente o la carátula de lo que suena), "Iniciar con Windows",
 //!   "Buscar actualizaciones" y "Salir".
@@ -82,10 +83,38 @@ impl BackgroundMenu {
     }
 }
 
+/// Qué muestra la isla cerrada. Los mismos textos usa React (Island.tsx).
+pub const MODE_SPECS: &str = "specs";
+pub const MODE_MUSIC: &str = "music";
+
+/// Evento que le avisa a React que se eligió otro modo en el menú.
+const MODE_EVENT: &str = "mode-changed";
+
+/// Las dos opciones del submenú "Modo".
+pub struct ModeMenu {
+    specs: CheckMenuItem<Wry>,
+    music: CheckMenuItem<Wry>,
+}
+
+impl ModeMenu {
+    /// Deja marcada solo la opción `mode`.
+    pub fn select(&self, mode: &str) -> tauri::Result<()> {
+        self.specs.set_checked(mode == MODE_SPECS)?;
+        self.music.set_checked(mode == MODE_MUSIC)?;
+        Ok(())
+    }
+}
+
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(app, MENU_TOGGLE, "Mostrar / ocultar isla", true, None::<&str>)?;
     let reset_item =
         MenuItem::with_id(app, MENU_RESET_POSITION, "Volver arriba al centro", true, None::<&str>)?;
+
+    // Submenú "Modo": qué muestra la isla cerrada. React avisa al arrancar cuál estaba elegido.
+    let specs =
+        CheckMenuItem::with_id(app, MODE_SPECS, "Especificaciones del PC", true, true, None::<&str>)?;
+    let music = CheckMenuItem::with_id(app, MODE_MUSIC, "Música", true, false, None::<&str>)?;
+    let mode = Submenu::with_items(app, "Modo", true, &[&specs, &music])?;
 
     // Submenú "Fondo": casillas en vez de botones normales, para que se vea cuál está activo.
     // Empieza en semi-transparente; React avisa al arrancar cuál había elegido el usuario.
@@ -139,6 +168,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         &[
             &toggle,
             &reset_item,
+            &mode,
             &background,
             &sections,
             &autostart,
@@ -149,7 +179,8 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         ],
     )?;
 
-    // Tauri guarda las casillas para usarlas en set_background (commands.rs)
+    // Tauri guarda las casillas para usarlas en set_mode y set_background (commands.rs)
+    app.manage(ModeMenu { specs, music });
     app.manage(BackgroundMenu { solid, translucent, cover });
     app.manage(SectionsMenu(section_items));
 
@@ -162,6 +193,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             MENU_TOGGLE => toggle_island(app),
             MENU_RESET_POSITION => reset_position(app),
             mode @ (BACKGROUND_SOLID | BACKGROUND_TRANSLUCENT | BACKGROUND_COVER) => change_background(app, mode),
+            mode @ (MODE_SPECS | MODE_MUSIC) => change_mode(app, mode),
             MENU_AUTOSTART => toggle_autostart(app, &autostart),
             MENU_UPDATE => crate::updater::check_for_updates(app.clone()),
             MENU_QUIT => app.exit(0),
@@ -197,6 +229,16 @@ fn change_background(app: &AppHandle, mode: &str) {
     }
     if let Err(e) = app.emit(BACKGROUND_EVENT, mode) {
         eprintln!("no se pudo avisar el cambio de fondo: {e}");
+    }
+}
+
+/// Se eligió un modo en el menú: igual que el fondo, marcar la casilla y avisarle a React.
+fn change_mode(app: &AppHandle, mode: &str) {
+    if let Err(e) = app.state::<ModeMenu>().select(mode) {
+        eprintln!("no se pudo marcar el modo en el menú: {e}");
+    }
+    if let Err(e) = app.emit(MODE_EVENT, mode) {
+        eprintln!("no se pudo avisar el cambio de modo: {e}");
     }
 }
 

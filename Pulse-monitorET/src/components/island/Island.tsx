@@ -6,6 +6,7 @@ import { useNowPlaying } from "../../hooks/useNowPlaying";
 import { useSystemMonitor } from "../../hooks/useSystemMonitor";
 import { IslandCompact } from "./IslandCompact";
 import { IslandExpanded } from "./IslandExpanded";
+import { IslandMusic } from "./IslandMusic";
 
 /**
  * Tamaños de la isla en píxeles CSS.
@@ -14,6 +15,7 @@ import { IslandExpanded } from "./IslandExpanded";
  * 704 es el alto con todas y el máximo que entra en la ventana.
  */
 const COMPACT = { width: 440, height: 38 };
+const COMPACT_MUSIC = { width: 172, height: 38 };
 const EXPANDED_WIDTH = 840;
 const EXPANDED_MAX_HEIGHT = 704;
 const TOP_OFFSET = 8;
@@ -37,9 +39,18 @@ function loadBackground(): Background {
   return saved === "solid" || saved === "cover" ? saved : "translucent";
 }
 
+/** Qué muestra la isla cerrada. Se elige en la bandeja (submenú "Modo") y se recuerda igual que el fondo. */
+type Mode = "specs" | "music";
+const MODE_KEY = "pulse-monitor.mode";
+
+function loadMode(): Mode {
+  return localStorage.getItem(MODE_KEY) === "music" ? "music" : "specs";
+}
+
 export function Island() {
   const [expanded, setExpanded] = useState(false);
   const [background, setBackground] = useState<Background>(loadBackground);
+  const [mode, setMode] = useState<Mode>(loadMode);
   const timer = useRef<number | undefined>(undefined);
   // Momento en que empezó el arrastre (null = no se está arrastrando)
   const dragStartedAt = useRef<number | null>(null);
@@ -50,8 +61,10 @@ export function Island() {
   const { info, snapshot, gpus, processes, history, error } = useSystemMonitor({
     withProcesses: expanded && shows("processes"),
   });
-  // La música solo con la isla abierta, y si se usa (en la tarjeta o de fondo)
-  const { media, cover, control } = useNowPlaying(expanded && (shows("player") || background === "cover"));
+  // La música solo si se usa: en la isla cerrada (modo Música), en la tarjeta o de fondo
+  const { media, cover, control } = useNowPlaying(
+    expanded ? shows("player") || background === "cover" : mode === "music",
+  );
 
   // Alto real de la isla abierta, medido cada vez que cambia su contenido
   const [expandedHeight, setExpandedHeight] = useState(EXPANDED_MAX_HEIGHT);
@@ -66,8 +79,11 @@ export function Island() {
   }, []);
 
   const size = useMemo(
-    () => (expanded ? { width: EXPANDED_WIDTH, height: expandedHeight } : COMPACT),
-    [expanded, expandedHeight],
+    () => {
+      if (expanded) return { width: EXPANDED_WIDTH, height: expandedHeight };
+      return mode === "music" ? COMPACT_MUSIC : COMPACT;
+    },
+    [expanded, expandedHeight, mode],
   );
 
   // Fondo "Miniatura del reproductor": la carátula pasa a ser el fondo de la isla abierta
@@ -86,8 +102,20 @@ export function Island() {
     invoke("set_hover_zone", { zone }).catch(console.error);
   }, [size]);
 
-  // Fondo: al arrancar le decimos a Rust cuál marcar en el menú,
+  // Modo y fondo: al arrancar le decimos a Rust cuál marcar en el menú,
   // y después escuchamos cuando el usuario elige otro.
+  useEffect(() => {
+    invoke("set_mode", { mode: loadMode() }).catch(console.error);
+
+    const unlisten = listen<Mode>("mode-changed", (event) => {
+      localStorage.setItem(MODE_KEY, event.payload);
+      setMode(event.payload);
+    });
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
+
   useEffect(() => {
     invoke("set_background", { mode: loadBackground() }).catch(console.error);
 
@@ -133,6 +161,7 @@ export function Island() {
   }
 
   function renderContent() {
+    if (!expanded && mode === "music") return <IslandMusic media={media} cover={cover} />;
     if (error) return <div className="island-message error">⚠ {error}</div>;
     if (!info || !snapshot) return <div className="island-message">Cargando…</div>;
     if (expanded) {
@@ -167,7 +196,7 @@ export function Island() {
       {/* El contenido tiene el tamaño final fijo, así la isla lo "revela" al crecer.
           La `key` distinta hace que React lo vuelva a crear y la animación de entrada se repita. */}
       <div
-        key={expanded ? "expanded" : "compact"}
+        key={expanded ? "expanded" : mode}
         ref={expanded ? measureExpanded : undefined}
         className="island-content"
         // Abierta: alto automático según las secciones visibles (lo medimos arriba)

@@ -6,7 +6,10 @@ use crate::island::{HoverZone, SharedZone};
 use crate::media::{MediaCommand, MediaState};
 use crate::models::{GpuInfo, MediaInfo, ProcessInfo, Snapshot, SystemInfo};
 use crate::monitor::Monitor;
-use crate::tray::{BackgroundMenu, SectionsMenu, BACKGROUND_COVER, BACKGROUND_SOLID, BACKGROUND_TRANSLUCENT};
+use crate::tray::{
+    BackgroundMenu, ModeMenu, SectionsMenu, BACKGROUND_COVER, BACKGROUND_SOLID, BACKGROUND_TRANSLUCENT, MODE_MUSIC,
+    MODE_SPECS,
+};
 
 /// Estado global de la app: un Monitor protegido por un Mutex.
 pub struct AppState(pub Mutex<Monitor>);
@@ -72,6 +75,21 @@ pub fn set_background(menu: State<'_, BackgroundMenu>, mode: String) -> Result<(
         return Err(format!("fondo desconocido: {mode}"));
     }
     menu.select(&mode).map_err(|e| e.to_string())
+}
+
+/// React avisa al arrancar qué modo de la isla cerrada había guardado, para marcarlo en el menú.
+#[tauri::command]
+pub fn set_mode(menu: State<'_, ModeMenu>, mode: String) -> Result<(), String> {
+    if ![MODE_SPECS, MODE_MUSIC].contains(&mode.as_str()) {
+        return Err(format!("modo desconocido: {mode}"));
+    }
+    menu.select(&mode).map_err(|e| e.to_string())
+}
+
+/// React enciende el espectro mientras lo muestra (ver spectrum.rs).
+#[tauri::command]
+pub fn set_spectrum(enabled: bool) {
+    crate::spectrum::set_enabled(enabled);
 }
 
 /// Lo que suena ahora, o `null` si no suena nada.

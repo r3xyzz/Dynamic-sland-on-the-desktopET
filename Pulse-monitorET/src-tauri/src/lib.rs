@@ -5,6 +5,7 @@ mod island;
 mod media;
 mod models;
 mod monitor;
+mod spectrum;
 mod tray;
 mod tray_stats;
 mod updater;
@@ -74,6 +75,8 @@ pub fn run() {
             tray::create_tray(app.handle())?;
             // Con la isla oculta, CPU/RAM/GPU se ven como íconos en la bandeja
             tray_stats::spawn_tray_stats_thread(app.handle().clone(), tray_gpus);
+            // Espectro de la música para el modo "Música" de la isla cerrada
+            spectrum::spawn_spectrum_thread(app.handle().clone());
             Ok(())
         })
         // Registramos los comandos que React puede llamar
@@ -86,6 +89,8 @@ pub fn run() {
             commands::start_drag,
             commands::exit_app,
             commands::set_background,
+            commands::set_mode,
+            commands::set_spectrum,
             commands::set_hidden_sections,
             commands::get_media,
             commands::get_media_cover,

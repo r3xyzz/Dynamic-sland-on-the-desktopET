@@ -57,6 +57,10 @@ pub fn set_island_hidden(hidden: bool) {
     ISLAND_HIDDEN.store(hidden, Ordering::SeqCst);
 }
 
+pub fn is_island_hidden() -> bool {
+    ISLAND_HIDDEN.load(Ordering::SeqCst)
+}
+
 /// Lanza el hilo que crea, actualiza y quita los íconos según la isla esté oculta o no.
 pub fn spawn_tray_stats_thread(app: AppHandle, gpus: SharedGpus) {
     thread::spawn(move || {
@@ -65,7 +69,7 @@ pub fn spawn_tray_stats_thread(app: AppHandle, gpus: SharedGpus) {
         let mut showing = false;
 
         loop {
-            let hidden = ISLAND_HIDDEN.load(Ordering::SeqCst);
+            let hidden = is_island_hidden();
 
             if hidden {
                 sys.refresh_cpu_usage();
